@@ -581,7 +581,6 @@
       font-size: 1rem;
       line-height: 1.6;
       color: var(--text-primary);
-      white-space: pre-wrap;
     }
     .note-detail-sidebar {
       width: 280px;
@@ -635,6 +634,59 @@
       color: var(--text-secondary);
     }
     .notes-empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+
+    /* Mentions / Wiki-links */
+    .mention-container {
+      position: relative;
+    }
+    .mention-dropdown {
+      display: none;
+      position: absolute;
+      bottom: 100%;
+      left: 0;
+      right: 0;
+      max-height: 200px;
+      overflow-y: auto;
+      background: var(--bg-medium);
+      border: 1px solid var(--accent-gold);
+      border-radius: 4px;
+      box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.4);
+      z-index: 100;
+      margin-bottom: 4px;
+    }
+    .mention-dropdown.active { display: block; }
+    .mention-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 0.75rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .mention-item:hover, .mention-item.selected {
+      background: var(--bg-lighter);
+    }
+    .mention-item-icon { font-size: 1rem; }
+    .mention-item-title { flex: 1; color: var(--text-primary); }
+    .mention-item-category { font-size: 0.75rem; color: var(--text-muted); }
+    .mention-item-create {
+      color: var(--accent-gold);
+      font-style: italic;
+    }
+
+    /* Mentions dans le texte affiché */
+    .note-mention {
+      color: var(--accent-gold);
+      background: rgba(201, 162, 39, 0.15);
+      padding: 0.1rem 0.3rem;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .note-mention:hover {
+      background: rgba(201, 162, 39, 0.3);
+      text-decoration: underline;
+    }
 
     /* Tablette paysage (800px - 1200px) */
     @media (min-width: 800px) and (max-width: 1200px) {
@@ -969,8 +1021,11 @@
           <select id="note-category-select"></select>
         </div>
         <div class="form-group">
-          <label>Contenu</label>
-          <textarea id="note-content-input" rows="10" style="width: 100%; font-family: var(--font-body); font-size: 1rem; padding: 0.6rem; border: 1px solid var(--border-color); background: var(--bg-dark); color: var(--text-primary); resize: vertical;"></textarea>
+          <label>Contenu <span style="font-size: 0.8rem; color: var(--text-muted);">— Tapez @ pour mentionner une note</span></label>
+          <div class="mention-container">
+            <textarea id="note-content-input" rows="10" style="width: 100%; font-family: var(--font-body); font-size: 1rem; padding: 0.6rem; border: 1px solid var(--border-color); background: var(--bg-dark); color: var(--text-primary); resize: vertical;"></textarea>
+            <div class="mention-dropdown" id="mention-dropdown"></div>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
@@ -2513,7 +2568,7 @@
       document.getElementById('detail-category-badge').className = `note-category-badge ${getCategoryClass(categoryName)}`;
       document.getElementById('detail-title').textContent = note.title;
       document.getElementById('detail-meta').textContent = `Créée le ${new Date(note.created_at).toLocaleDateString('fr-FR')} · Modifiée le ${new Date(note.updated_at).toLocaleDateString('fr-FR')}`;
-      document.getElementById('detail-content').textContent = note.content || '';
+      document.getElementById('detail-content').innerHTML = renderContentWithMentions(note.content);
 
       await loadNoteLinks(noteId);
       await loadNoteMarker(noteId);
@@ -2635,12 +2690,14 @@
 
       showLoading();
       try {
+        let savedNoteId;
         if (currentNoteId) {
           // Update
           const { error } = await db.from('notes')
             .update({ title, content, category_id: categoryId, updated_at: new Date().toISOString() })
             .eq('id', currentNoteId);
           if (error) throw error;
+          savedNoteId = currentNoteId;
           showToast('Note modifiée', 'success');
         } else {
           // Create
@@ -2649,15 +2706,19 @@
             .select()
             .single();
           if (error) throw error;
-          currentNoteId = data.id;
+          savedNoteId = data.id;
           showToast('Note créée', 'success');
         }
+
+        // Traiter les mentions @[...] et créer les liens
+        await processMentions(savedNoteId, content);
 
         await loadNotes();
         closeNoteModal();
 
-        if (currentNoteId) {
-          openNoteDetail(currentNoteId);
+        if (savedNoteId) {
+          currentNoteId = savedNoteId;
+          openNoteDetail(savedNoteId);
         }
       } catch (err) {
         console.error(err);
@@ -2805,6 +2866,248 @@
         showToast('Erreur', 'error');
       }
       hideLoading();
+    }
+
+    // ========== MENTIONS / WIKI-LINKS ==========
+    let mentionState = {
+      active: false,
+      startPos: 0,
+      query: '',
+      selectedIndex: 0
+    };
+
+    // Initialiser les événements de mention
+    document.addEventListener('DOMContentLoaded', () => {
+      const textarea = document.getElementById('note-content-input');
+      if (textarea) {
+        textarea.addEventListener('input', handleMentionInput);
+        textarea.addEventListener('keydown', handleMentionKeydown);
+        textarea.addEventListener('blur', () => setTimeout(closeMentionDropdown, 150));
+      }
+    });
+
+    function handleMentionInput(e) {
+      const textarea = e.target;
+      const cursorPos = textarea.selectionStart;
+      const text = textarea.value;
+
+      // Chercher le @ le plus proche avant le curseur
+      const beforeCursor = text.substring(0, cursorPos);
+      const lastAtIndex = beforeCursor.lastIndexOf('@');
+
+      if (lastAtIndex === -1) {
+        closeMentionDropdown();
+        return;
+      }
+
+      // Vérifier qu'il n'y a pas d'espace ou de ] entre @ et le curseur
+      const afterAt = beforeCursor.substring(lastAtIndex + 1);
+      if (afterAt.includes(']') || (afterAt.includes(' ') && afterAt.indexOf(' ') < afterAt.length - 10)) {
+        closeMentionDropdown();
+        return;
+      }
+
+      // Extraire la requête (texte après @)
+      mentionState.active = true;
+      mentionState.startPos = lastAtIndex;
+      mentionState.query = afterAt.replace(/^\[/, ''); // Enlever [ si présent
+      mentionState.selectedIndex = 0;
+
+      showMentionDropdown();
+    }
+
+    function handleMentionKeydown(e) {
+      if (!mentionState.active) return;
+
+      const dropdown = document.getElementById('mention-dropdown');
+      const items = dropdown.querySelectorAll('.mention-item');
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        mentionState.selectedIndex = Math.min(mentionState.selectedIndex + 1, items.length - 1);
+        updateMentionSelection();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        mentionState.selectedIndex = Math.max(mentionState.selectedIndex - 1, 0);
+        updateMentionSelection();
+      } else if (e.key === 'Enter' && mentionState.active) {
+        e.preventDefault();
+        const selected = items[mentionState.selectedIndex];
+        if (selected) {
+          const noteId = selected.dataset.noteId;
+          const noteTitle = selected.dataset.noteTitle;
+          const isCreate = selected.dataset.create === 'true';
+          insertMention(noteTitle, isCreate);
+        }
+      } else if (e.key === 'Escape') {
+        closeMentionDropdown();
+      }
+    }
+
+    function showMentionDropdown() {
+      const dropdown = document.getElementById('mention-dropdown');
+      const query = mentionState.query.toLowerCase();
+
+      // Filtrer les notes (exclure la note en cours d'édition)
+      let filtered = notes.filter(n =>
+        n.id !== currentNoteId &&
+        n.title.toLowerCase().includes(query)
+      );
+
+      // Limiter à 8 résultats
+      filtered = filtered.slice(0, 8);
+
+      let html = filtered.map((n, idx) => {
+        const cat = noteCategories.find(c => c.id === n.category_id);
+        return `
+          <div class="mention-item ${idx === mentionState.selectedIndex ? 'selected' : ''}"
+               data-note-id="${n.id}"
+               data-note-title="${n.title}"
+               onclick="insertMention('${n.title.replace(/'/g, "\\'")}')">
+            <span class="mention-item-icon">${getCategoryIcon(cat?.name)}</span>
+            <span class="mention-item-title">${highlightMatch(n.title, query)}</span>
+            <span class="mention-item-category">${cat?.name || ''}</span>
+          </div>
+        `;
+      }).join('');
+
+      // Option pour créer une nouvelle note si aucun résultat exact
+      if (query.length > 0 && !notes.some(n => n.title.toLowerCase() === query)) {
+        const createIdx = filtered.length;
+        html += `
+          <div class="mention-item mention-item-create ${createIdx === mentionState.selectedIndex ? 'selected' : ''}"
+               data-note-title="${mentionState.query}"
+               data-create="true"
+               onclick="insertMention('${mentionState.query.replace(/'/g, "\\'")}', true)">
+            <span class="mention-item-icon">✨</span>
+            <span class="mention-item-title">Créer "${mentionState.query}"</span>
+          </div>
+        `;
+      }
+
+      if (html === '') {
+        html = '<div class="mention-item" style="color: var(--text-muted); cursor: default;">Tapez pour rechercher...</div>';
+      }
+
+      dropdown.innerHTML = html;
+      dropdown.classList.add('active');
+    }
+
+    function highlightMatch(text, query) {
+      if (!query) return text;
+      const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+      return text.replace(regex, '<strong style="color: var(--accent-gold);">$1</strong>');
+    }
+
+    function updateMentionSelection() {
+      const dropdown = document.getElementById('mention-dropdown');
+      const items = dropdown.querySelectorAll('.mention-item');
+      items.forEach((item, idx) => {
+        item.classList.toggle('selected', idx === mentionState.selectedIndex);
+      });
+    }
+
+    function closeMentionDropdown() {
+      mentionState.active = false;
+      document.getElementById('mention-dropdown').classList.remove('active');
+    }
+
+    function insertMention(title, isCreate = false) {
+      const textarea = document.getElementById('note-content-input');
+      const text = textarea.value;
+
+      // Remplacer @query par @[Titre]
+      const before = text.substring(0, mentionState.startPos);
+      const after = text.substring(textarea.selectionStart);
+      const mention = `@[${title}]`;
+
+      textarea.value = before + mention + after;
+
+      // Repositionner le curseur après la mention
+      const newPos = mentionState.startPos + mention.length;
+      textarea.setSelectionRange(newPos, newPos);
+      textarea.focus();
+
+      closeMentionDropdown();
+
+      // Stocker pour création ultérieure si nécessaire
+      if (isCreate) {
+        textarea.dataset.pendingCreates = textarea.dataset.pendingCreates
+          ? textarea.dataset.pendingCreates + '|||' + title
+          : title;
+      }
+    }
+
+    // Parser les mentions dans le contenu et créer les liens
+    async function processMentions(noteId, content) {
+      const mentionRegex = /@\[([^\]]+)\]/g;
+      const mentions = [];
+      let match;
+
+      while ((match = mentionRegex.exec(content)) !== null) {
+        mentions.push(match[1]);
+      }
+
+      for (const mentionTitle of mentions) {
+        // Chercher la note par titre
+        let targetNote = notes.find(n => n.title.toLowerCase() === mentionTitle.toLowerCase());
+
+        // Si la note n'existe pas, la créer
+        if (!targetNote) {
+          try {
+            const defaultCategory = noteCategories[0]; // PNJ par défaut
+            const { data, error } = await db.from('notes').insert({
+              title: mentionTitle,
+              content: '',
+              category_id: defaultCategory?.id,
+              created_by: currentUser.id
+            }).select().single();
+
+            if (!error && data) {
+              notes.push(data);
+              targetNote = data;
+              showToast(`Note "${mentionTitle}" créée`, 'success');
+            }
+          } catch (err) {
+            console.error('Error creating mentioned note:', err);
+          }
+        }
+
+        // Créer le lien bidirectionnel s'il n'existe pas déjà
+        if (targetNote && targetNote.id !== noteId) {
+          try {
+            const { data: existing } = await db.from('note_links')
+              .select('id')
+              .or(`and(source_note_id.eq.${noteId},target_note_id.eq.${targetNote.id}),and(source_note_id.eq.${targetNote.id},target_note_id.eq.${noteId})`);
+
+            if (!existing || existing.length === 0) {
+              await db.from('note_links').insert({
+                source_note_id: noteId,
+                target_note_id: targetNote.id
+              });
+            }
+          } catch (err) {
+            console.error('Error creating link:', err);
+          }
+        }
+      }
+    }
+
+    // Afficher le contenu avec les mentions cliquables
+    function renderContentWithMentions(content) {
+      if (!content) return '';
+
+      // Convertir @[Titre] en liens cliquables
+      const rendered = content.replace(/@\[([^\]]+)\]/g, (match, title) => {
+        const note = notes.find(n => n.title.toLowerCase() === title.toLowerCase());
+        if (note) {
+          return `<span class="note-mention" onclick="openNoteDetail('${note.id}')">${title}</span>`;
+        }
+        return `<span class="note-mention" style="opacity: 0.6;" title="Note non trouvée">${title}</span>`;
+      });
+
+      // Convertir les sauts de ligne en <br>
+      return rendered.replace(/\n/g, '<br>');
     }
   </script>
 </body>
