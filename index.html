@@ -640,14 +640,23 @@
     @media (min-width: 800px) and (max-width: 1200px) {
       body { font-size: 18px; }
       .notes-header h1 { font-size: 1.5rem; }
-      .stat-card { padding: 1rem 1.25rem; }
-      .stat-count { font-size: 1.5rem; }
-      .stat-label { font-size: 0.9rem; }
+      .notes-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 0.75rem;
+      }
+      .stat-card {
+        padding: 1rem 1.25rem;
+        justify-content: center;
+      }
+      .stat-icon { font-size: 1.5rem; }
+      .stat-count { font-size: 1.6rem; }
+      .stat-label { font-size: 1rem; }
       .note-card { padding: 1rem; }
       .note-card-title { font-size: 1.1rem; }
       .note-card-preview { font-size: 0.95rem; }
       .note-card-meta { font-size: 0.85rem; }
-      .note-category-badge { font-size: 0.8rem; padding: 0.2rem 0.5rem; }
+      .note-category-badge { font-size: 0.85rem; padding: 0.25rem 0.6rem; }
       .note-detail-title-section h2 { font-size: 1.75rem; }
       .note-detail-text { font-size: 1.1rem; line-height: 1.7; }
       .notes-search input { font-size: 1.1rem; padding: 1rem; }
@@ -663,10 +672,20 @@
       .note-detail-sidebar { width: 100%; border-left: none; border-top: 1px solid var(--border-color); }
       .notes-header { padding: 0.75rem 1rem; }
       .notes-header h1 { font-size: 1.3rem; }
-      .notes-stats { gap: 0.5rem; }
-      .stat-card { padding: 0.6rem 0.8rem; flex: 1; min-width: 80px; }
-      .stat-count { font-size: 1.2rem; }
-      .stat-label { font-size: 0.75rem; }
+      .notes-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.5rem;
+      }
+      .stat-card {
+        padding: 0.6rem 0.5rem;
+        flex-direction: column;
+        text-align: center;
+        gap: 0.25rem;
+      }
+      .stat-icon { font-size: 1.3rem; }
+      .stat-count { font-size: 1.1rem; }
+      .stat-label { font-size: 0.7rem; }
       .note-card { padding: 1rem; }
       .note-card-title { font-size: 1.1rem; }
       .note-card-preview { font-size: 1rem; -webkit-line-clamp: 3; }
@@ -679,7 +698,12 @@
       .notes-search input { font-size: 1rem; padding: 0.9rem; }
       .btn { font-size: 1rem; padding: 0.7rem 1.2rem; }
       .btn-sm { font-size: 0.9rem; padding: 0.5rem 0.9rem; }
-      .nav-menu { width: 85%; }
+      /* Menu : largeur 85% et bien caché à gauche */
+      .nav-menu {
+        width: 85%;
+        left: -90%; /* Plus loin que la largeur pour être sûr qu'il est caché */
+      }
+      .nav-menu.open { left: 0; }
       .nav-link { font-size: 1.15rem; padding: 1.1rem 1.5rem; }
       .modal { width: 95% !important; margin: 1rem; }
       textarea#note-content-input { font-size: 1rem; }
