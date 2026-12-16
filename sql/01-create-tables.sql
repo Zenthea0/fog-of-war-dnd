@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS notes (
   title VARCHAR(200) NOT NULL,
   content TEXT,
   category_id UUID REFERENCES note_categories(id) ON DELETE SET NULL,
-  marker_id INTEGER,  -- Référence au marqueur SVG (marqueur_XX)
+  marker_id UUID REFERENCES markers(id) ON DELETE SET NULL,  -- Lien vers un marqueur existant
   created_by UUID REFERENCES users(id) ON DELETE SET NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()

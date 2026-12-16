@@ -389,6 +389,257 @@
       .player-sidebar { display: none; }
     }
     .hidden { display: none !important; }
+
+    /* Notes View */
+    .notes-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-darkest);
+      overflow: hidden;
+    }
+    .notes-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem;
+      background: var(--bg-medium);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .notes-header h1 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      font-size: 1.3rem;
+      color: var(--accent-gold);
+    }
+    .notes-toolbar { display: flex; gap: 0.5rem; }
+
+    .notes-dashboard {
+      flex: 1;
+      padding: 1rem;
+      overflow-y: auto;
+    }
+    .notes-search {
+      margin-bottom: 1rem;
+    }
+    .notes-search input {
+      width: 100%;
+      padding: 0.8rem 1rem;
+      font-size: 1rem;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 4px;
+    }
+    .notes-search input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .notes-stats {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .stat-card {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      padding: 0.75rem 1rem;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .stat-card:hover {
+      border-color: var(--accent-gold);
+    }
+    .stat-card.active {
+      border-color: var(--accent-gold);
+      background: var(--bg-lighter);
+    }
+    .stat-icon { font-size: 1.2rem; }
+    .stat-info { display: flex; flex-direction: column; }
+    .stat-count { font-size: 1.3rem; font-weight: 700; color: var(--accent-gold); }
+    .stat-label { font-size: 0.75rem; color: var(--text-secondary); }
+
+    .notes-section {
+      margin-bottom: 1.5rem;
+    }
+    .notes-section-title {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 0.75rem;
+    }
+    .note-card {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      padding: 0.75rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .note-card:hover {
+      border-color: var(--accent-gold);
+      transform: translateY(-2px);
+    }
+    .note-card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .note-category-badge {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.4rem;
+      border-radius: 3px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    .note-category-badge.pnj { background: #4a3f7a; color: #c4b5fd; }
+    .note-category-badge.lieu { background: #2d5a4a; color: #86efac; }
+    .note-category-badge.quete { background: #7a4a3f; color: #fda4af; }
+    .note-category-badge.objet { background: #5a4a2d; color: #fde047; }
+    .note-category-badge.enigme { background: #2d4a5a; color: #7dd3fc; }
+    .note-card-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .note-card-preview {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .note-card-meta {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    /* Note Detail View */
+    .note-detail {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .note-detail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      background: var(--bg-medium);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .note-detail-actions { display: flex; gap: 0.5rem; }
+    .note-detail-body {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    .note-detail-content {
+      flex: 1;
+      padding: 1.5rem;
+      overflow-y: auto;
+    }
+    .note-detail-title-section {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .note-detail-title-section h2 {
+      margin: 0;
+      font-size: 1.5rem;
+      color: var(--accent-gold);
+    }
+    .note-detail-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 1.5rem;
+    }
+    .note-detail-text {
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+    }
+    .note-detail-sidebar {
+      width: 280px;
+      background: var(--bg-dark);
+      border-left: 1px solid var(--border-color);
+      padding: 1rem;
+      overflow-y: auto;
+    }
+    .links-panel, .marker-panel {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      margin-bottom: 1rem;
+      overflow: hidden;
+    }
+    .links-panel-header {
+      padding: 0.6rem 0.75rem;
+      background: var(--bg-lighter);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .links-section {
+      padding: 0.5rem;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .link-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.4rem 0.5rem;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .link-item:hover { background: var(--bg-lighter); }
+    .link-remove {
+      margin-left: auto;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+    .link-remove:hover { color: var(--accent-red); }
+    .text-muted { color: var(--text-muted); font-size: 0.85rem; padding: 0.5rem; }
+
+    .notes-empty {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-secondary);
+    }
+    .notes-empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+
+    @media (max-width: 768px) {
+      .notes-grid { grid-template-columns: 1fr; }
+      .note-detail-body { flex-direction: column; }
+      .note-detail-sidebar { width: 100%; border-left: none; border-top: 1px solid var(--border-color); }
+    }
   </style>
 </head>
 <body>
@@ -564,6 +815,119 @@
           <button class="btn btn-icon" onclick="playerZoomOut()">➖</button>
           <button class="btn btn-icon" onclick="playerResetZoom()">↺</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes View -->
+  <div id="notes-view" class="notes-view" style="display: none;">
+    <header class="notes-header">
+      <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 📜 Notes</h1>
+      <div class="notes-toolbar">
+        <button class="btn btn-primary btn-sm" onclick="showCreateNoteModal()">+ Nouvelle Note</button>
+      </div>
+    </header>
+
+    <!-- Notes Dashboard -->
+    <div id="notes-dashboard" class="notes-dashboard">
+      <div class="notes-search">
+        <input type="text" id="notes-search-input" placeholder="🔍 Rechercher dans les notes..." oninput="filterNotes()">
+      </div>
+
+      <div class="notes-stats" id="notes-stats">
+        <!-- Filled by JS -->
+      </div>
+
+      <div class="notes-section">
+        <div class="notes-section-title">📅 Notes récentes</div>
+        <div class="notes-grid" id="notes-grid">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Note Detail View -->
+    <div id="note-detail" class="note-detail" style="display: none;">
+      <div class="note-detail-header">
+        <button class="btn btn-sm" onclick="closeNoteDetail()">← Retour</button>
+        <div class="note-detail-actions">
+          <button class="btn btn-sm" onclick="editCurrentNote()">✏️ Modifier</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteCurrentNote()">🗑️ Supprimer</button>
+        </div>
+      </div>
+      <div class="note-detail-body">
+        <div class="note-detail-content">
+          <div class="note-detail-title-section">
+            <span class="note-category-badge" id="detail-category-badge"></span>
+            <h2 id="detail-title"></h2>
+          </div>
+          <div class="note-detail-meta" id="detail-meta"></div>
+          <div class="note-detail-text" id="detail-content"></div>
+        </div>
+        <aside class="note-detail-sidebar">
+          <div class="links-panel">
+            <div class="links-panel-header">🔗 Liens</div>
+            <div class="links-section" id="detail-links">
+              <!-- Filled by JS -->
+            </div>
+            <button class="btn btn-sm" onclick="showAddLinkModal()" style="width: 100%; margin-top: 0.5rem;">+ Ajouter un lien</button>
+          </div>
+          <div class="marker-panel">
+            <div class="links-panel-header">📍 Position carte</div>
+            <div id="detail-marker">
+              <p class="text-muted">Aucun marqueur associé</p>
+            </div>
+            <button class="btn btn-sm" onclick="showAssociateMarkerModal()" style="width: 100%; margin-top: 0.5rem;">Associer un marqueur</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Note Create/Edit Modal -->
+  <div class="modal-overlay" id="note-modal">
+    <div class="modal" style="width: 500px; max-height: 90vh;">
+      <div class="modal-header">
+        <h3 id="note-modal-title">📝 Nouvelle Note</h3>
+        <button class="btn btn-sm" onclick="closeNoteModal()">✕</button>
+      </div>
+      <div class="modal-body" style="overflow-y: auto;">
+        <div class="form-group">
+          <label>Titre</label>
+          <input type="text" id="note-title-input" placeholder="Titre de la note">
+        </div>
+        <div class="form-group">
+          <label>Catégorie</label>
+          <select id="note-category-select"></select>
+        </div>
+        <div class="form-group">
+          <label>Contenu</label>
+          <textarea id="note-content-input" rows="10" style="width: 100%; font-family: var(--font-body); font-size: 1rem; padding: 0.6rem; border: 1px solid var(--border-color); background: var(--bg-dark); color: var(--text-primary); resize: vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeNoteModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveNote()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Link Modal -->
+  <div class="modal-overlay" id="add-link-modal">
+    <div class="modal" style="width: 400px;">
+      <div class="modal-header">
+        <h3>🔗 Ajouter un lien</h3>
+        <button class="btn btn-sm" onclick="closeAddLinkModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Lier à la note :</label>
+          <select id="link-note-select"></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeAddLinkModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="addNoteLink()">Ajouter</button>
       </div>
     </div>
   </div>
@@ -816,6 +1180,7 @@
       // Masquer toutes les vues
       document.getElementById('app').classList.remove('active');
       document.getElementById('player-view').style.display = 'none';
+      document.getElementById('notes-view').style.display = 'none';
 
       // Mettre à jour les liens actifs
       document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
@@ -837,9 +1202,10 @@
         showToast('Carte du monde - À venir', 'info');
         document.getElementById('player-view').style.display = 'flex';
       } else if (page === 'notes') {
-        // TODO: Implémenter la vue notes
-        showToast('Notes - À venir', 'info');
-        document.getElementById('player-view').style.display = 'flex';
+        document.getElementById('notes-view').style.display = 'flex';
+        document.getElementById('notes-dashboard').style.display = 'block';
+        document.getElementById('note-detail').style.display = 'none';
+        loadNotes();
       }
     }
 
@@ -850,6 +1216,7 @@
       toggleNavMenu();
       document.getElementById('app').classList.remove('active');
       document.getElementById('player-view').style.display = 'none';
+      document.getElementById('notes-view').style.display = 'none';
       document.getElementById('login-screen').style.display = 'flex';
       document.getElementById('login-username').value = '';
       document.getElementById('login-password').value = '';
@@ -1933,6 +2300,443 @@
 
       closeExportModal();
       showToast('Image exportée', 'success');
+    }
+
+    // ========== NOTES SYSTEM ==========
+    let notes = [];
+    let noteCategories = [];
+    let currentNoteId = null;
+    let activeFilterCategory = null;
+
+    async function loadNotes() {
+      try {
+        const { data: cats } = await db.from('note_categories').select('*').order('name');
+        noteCategories = cats || [];
+
+        const { data: notesData } = await db.from('notes').select('*').order('updated_at', { ascending: false });
+        notes = notesData || [];
+
+        renderNotesStats();
+        renderNotesGrid();
+      } catch (err) {
+        console.error('Error loading notes:', err);
+      }
+    }
+
+    function getCategoryClass(categoryName) {
+      const name = categoryName?.toLowerCase() || '';
+      if (name.includes('pnj')) return 'pnj';
+      if (name.includes('lieu')) return 'lieu';
+      if (name.includes('quête') || name.includes('quete')) return 'quete';
+      if (name.includes('objet')) return 'objet';
+      if (name.includes('énigme') || name.includes('enigme')) return 'enigme';
+      return 'pnj';
+    }
+
+    function getCategoryIcon(categoryName) {
+      const name = categoryName?.toLowerCase() || '';
+      if (name.includes('pnj')) return '👤';
+      if (name.includes('lieu')) return '📍';
+      if (name.includes('quête') || name.includes('quete')) return '⚔️';
+      if (name.includes('objet')) return '🎒';
+      if (name.includes('énigme') || name.includes('enigme')) return '❓';
+      return '📝';
+    }
+
+    function renderNotesStats() {
+      const container = document.getElementById('notes-stats');
+      const counts = {};
+      noteCategories.forEach(cat => counts[cat.id] = { name: cat.name, count: 0 });
+      notes.forEach(note => {
+        if (counts[note.category_id]) counts[note.category_id].count++;
+      });
+
+      let html = `
+        <div class="stat-card ${!activeFilterCategory ? 'active' : ''}" onclick="filterByCategory(null)">
+          <span class="stat-icon">📚</span>
+          <div class="stat-info">
+            <span class="stat-count">${notes.length}</span>
+            <span class="stat-label">Total</span>
+          </div>
+        </div>
+      `;
+
+      for (const catId in counts) {
+        const cat = counts[catId];
+        html += `
+          <div class="stat-card ${activeFilterCategory === catId ? 'active' : ''}" onclick="filterByCategory('${catId}')">
+            <span class="stat-icon">${getCategoryIcon(cat.name)}</span>
+            <div class="stat-info">
+              <span class="stat-count">${cat.count}</span>
+              <span class="stat-label">${cat.name}</span>
+            </div>
+          </div>
+        `;
+      }
+      container.innerHTML = html;
+    }
+
+    function filterByCategory(categoryId) {
+      activeFilterCategory = categoryId;
+      renderNotesStats();
+      renderNotesGrid();
+    }
+
+    function renderNotesGrid() {
+      const container = document.getElementById('notes-grid');
+      const searchTerm = document.getElementById('notes-search-input')?.value.toLowerCase() || '';
+
+      let filteredNotes = notes;
+
+      if (activeFilterCategory) {
+        filteredNotes = filteredNotes.filter(n => n.category_id === activeFilterCategory);
+      }
+
+      if (searchTerm) {
+        filteredNotes = filteredNotes.filter(n =>
+          n.title.toLowerCase().includes(searchTerm) ||
+          (n.content && n.content.toLowerCase().includes(searchTerm))
+        );
+      }
+
+      if (filteredNotes.length === 0) {
+        container.innerHTML = `
+          <div class="notes-empty" style="grid-column: 1/-1;">
+            <div class="notes-empty-icon">📜</div>
+            <p>${searchTerm ? 'Aucune note trouvée' : 'Aucune note pour le moment'}</p>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Créez votre première note avec le bouton "Nouvelle Note"</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filteredNotes.map(note => {
+        const category = noteCategories.find(c => c.id === note.category_id);
+        const categoryName = category?.name || 'Autre';
+        const preview = note.content ? note.content.substring(0, 100) + (note.content.length > 100 ? '...' : '') : '';
+        const updatedDate = new Date(note.updated_at).toLocaleDateString('fr-FR');
+
+        return `
+          <div class="note-card" onclick="openNoteDetail('${note.id}')">
+            <div class="note-card-header">
+              <span class="note-category-badge ${getCategoryClass(categoryName)}">${categoryName}</span>
+            </div>
+            <div class="note-card-title">${note.title}</div>
+            <div class="note-card-preview">${preview}</div>
+            <div class="note-card-meta">Modifiée le ${updatedDate}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function filterNotes() {
+      renderNotesGrid();
+    }
+
+    async function openNoteDetail(noteId) {
+      currentNoteId = noteId;
+      const note = notes.find(n => n.id === noteId);
+      if (!note) return;
+
+      const category = noteCategories.find(c => c.id === note.category_id);
+      const categoryName = category?.name || 'Autre';
+
+      document.getElementById('detail-category-badge').textContent = categoryName;
+      document.getElementById('detail-category-badge').className = `note-category-badge ${getCategoryClass(categoryName)}`;
+      document.getElementById('detail-title').textContent = note.title;
+      document.getElementById('detail-meta').textContent = `Créée le ${new Date(note.created_at).toLocaleDateString('fr-FR')} · Modifiée le ${new Date(note.updated_at).toLocaleDateString('fr-FR')}`;
+      document.getElementById('detail-content').textContent = note.content || '';
+
+      await loadNoteLinks(noteId);
+      await loadNoteMarker(noteId);
+
+      document.getElementById('notes-dashboard').style.display = 'none';
+      document.getElementById('note-detail').style.display = 'flex';
+    }
+
+    async function loadNoteLinks(noteId) {
+      const container = document.getElementById('detail-links');
+      try {
+        const { data: links } = await db.from('note_links')
+          .select('*')
+          .or(`source_note_id.eq.${noteId},target_note_id.eq.${noteId}`);
+
+        if (!links || links.length === 0) {
+          container.innerHTML = '<p class="text-muted">Aucun lien</p>';
+          return;
+        }
+
+        // Group by category
+        const linkedNoteIds = links.map(l => l.source_note_id === noteId ? l.target_note_id : l.source_note_id);
+        const linkedNotes = notes.filter(n => linkedNoteIds.includes(n.id));
+
+        const byCategory = {};
+        linkedNotes.forEach(n => {
+          const cat = noteCategories.find(c => c.id === n.category_id);
+          const catName = cat?.name || 'Autre';
+          if (!byCategory[catName]) byCategory[catName] = [];
+          byCategory[catName].push(n);
+        });
+
+        let html = '';
+        for (const catName in byCategory) {
+          html += `<div style="margin-bottom: 0.5rem;">
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">${getCategoryIcon(catName)} ${catName}</div>`;
+          byCategory[catName].forEach(n => {
+            const link = links.find(l => (l.source_note_id === noteId && l.target_note_id === n.id) || (l.target_note_id === noteId && l.source_note_id === n.id));
+            html += `
+              <div class="link-item">
+                <span onclick="openNoteDetail('${n.id}')">${n.title}</span>
+                <span class="link-remove" onclick="event.stopPropagation(); removeLink('${link.id}')">✕</span>
+              </div>`;
+          });
+          html += '</div>';
+        }
+        container.innerHTML = html;
+      } catch (err) {
+        console.error('Error loading links:', err);
+        container.innerHTML = '<p class="text-muted">Erreur</p>';
+      }
+    }
+
+    async function loadNoteMarker(noteId) {
+      const container = document.getElementById('detail-marker');
+      const note = notes.find(n => n.id === noteId);
+
+      if (note?.marker_id) {
+        const marker = markers.find(m => m.id === note.marker_id);
+        if (marker) {
+          container.innerHTML = `
+            <div class="link-item">
+              <span>📍 Marqueur ${marker.number}</span>
+              <span class="link-remove" onclick="dissociateMarker()">✕</span>
+            </div>`;
+          return;
+        }
+      }
+      container.innerHTML = '<p class="text-muted">Aucun marqueur associé</p>';
+    }
+
+    function closeNoteDetail() {
+      currentNoteId = null;
+      document.getElementById('note-detail').style.display = 'none';
+      document.getElementById('notes-dashboard').style.display = 'block';
+    }
+
+    function showCreateNoteModal() {
+      currentNoteId = null;
+      document.getElementById('note-modal-title').textContent = '📝 Nouvelle Note';
+      document.getElementById('note-title-input').value = '';
+      document.getElementById('note-content-input').value = '';
+
+      const select = document.getElementById('note-category-select');
+      select.innerHTML = noteCategories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+      document.getElementById('note-modal').classList.add('active');
+    }
+
+    function editCurrentNote() {
+      const note = notes.find(n => n.id === currentNoteId);
+      if (!note) return;
+
+      document.getElementById('note-modal-title').textContent = '✏️ Modifier la Note';
+      document.getElementById('note-title-input').value = note.title;
+      document.getElementById('note-content-input').value = note.content || '';
+
+      const select = document.getElementById('note-category-select');
+      select.innerHTML = noteCategories.map(c =>
+        `<option value="${c.id}" ${c.id === note.category_id ? 'selected' : ''}>${c.name}</option>`
+      ).join('');
+
+      document.getElementById('note-modal').classList.add('active');
+    }
+
+    function closeNoteModal() {
+      document.getElementById('note-modal').classList.remove('active');
+    }
+
+    async function saveNote() {
+      const title = document.getElementById('note-title-input').value.trim();
+      const content = document.getElementById('note-content-input').value.trim();
+      const categoryId = document.getElementById('note-category-select').value;
+
+      if (!title) {
+        showToast('Le titre est requis', 'error');
+        return;
+      }
+
+      showLoading();
+      try {
+        if (currentNoteId) {
+          // Update
+          const { error } = await db.from('notes')
+            .update({ title, content, category_id: categoryId, updated_at: new Date().toISOString() })
+            .eq('id', currentNoteId);
+          if (error) throw error;
+          showToast('Note modifiée', 'success');
+        } else {
+          // Create
+          const { data, error } = await db.from('notes')
+            .insert({ title, content, category_id: categoryId, created_by: currentUser.id })
+            .select()
+            .single();
+          if (error) throw error;
+          currentNoteId = data.id;
+          showToast('Note créée', 'success');
+        }
+
+        await loadNotes();
+        closeNoteModal();
+
+        if (currentNoteId) {
+          openNoteDetail(currentNoteId);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de l\'enregistrement', 'error');
+      }
+      hideLoading();
+    }
+
+    async function deleteCurrentNote() {
+      if (!currentNoteId) return;
+      if (!confirm('Supprimer cette note et tous ses liens ?')) return;
+
+      showLoading();
+      try {
+        // Delete links first
+        await db.from('note_links').delete().or(`source_note_id.eq.${currentNoteId},target_note_id.eq.${currentNoteId}`);
+        // Delete note
+        await db.from('notes').delete().eq('id', currentNoteId);
+
+        await loadNotes();
+        closeNoteDetail();
+        showToast('Note supprimée', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de la suppression', 'error');
+      }
+      hideLoading();
+    }
+
+    // Links management
+    function showAddLinkModal() {
+      const select = document.getElementById('link-note-select');
+      const availableNotes = notes.filter(n => n.id !== currentNoteId);
+      select.innerHTML = availableNotes.map(n => {
+        const cat = noteCategories.find(c => c.id === n.category_id);
+        return `<option value="${n.id}">[${cat?.name || '?'}] ${n.title}</option>`;
+      }).join('');
+
+      document.getElementById('add-link-modal').classList.add('active');
+    }
+
+    function closeAddLinkModal() {
+      document.getElementById('add-link-modal').classList.remove('active');
+    }
+
+    async function addNoteLink() {
+      const targetNoteId = document.getElementById('link-note-select').value;
+      if (!targetNoteId || !currentNoteId) return;
+
+      showLoading();
+      try {
+        // Check if link already exists
+        const { data: existing } = await db.from('note_links')
+          .select('id')
+          .or(`and(source_note_id.eq.${currentNoteId},target_note_id.eq.${targetNoteId}),and(source_note_id.eq.${targetNoteId},target_note_id.eq.${currentNoteId})`);
+
+        if (existing && existing.length > 0) {
+          showToast('Ce lien existe déjà', 'error');
+        } else {
+          const { error } = await db.from('note_links').insert({
+            source_note_id: currentNoteId,
+            target_note_id: targetNoteId
+          });
+          if (error) throw error;
+          showToast('Lien ajouté', 'success');
+          await loadNoteLinks(currentNoteId);
+        }
+
+        closeAddLinkModal();
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de l\'ajout du lien', 'error');
+      }
+      hideLoading();
+    }
+
+    async function removeLink(linkId) {
+      if (!confirm('Supprimer ce lien ?')) return;
+
+      try {
+        await db.from('note_links').delete().eq('id', linkId);
+        showToast('Lien supprimé', 'success');
+        await loadNoteLinks(currentNoteId);
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur', 'error');
+      }
+    }
+
+    // Marker association
+    function showAssociateMarkerModal() {
+      // For now, simple prompt - could be improved with a modal showing available markers
+      const markerNumber = prompt('Numéro du marqueur à associer:');
+      if (markerNumber === null) return;
+
+      const marker = markers.find(m => m.number === parseInt(markerNumber));
+      if (!marker) {
+        showToast('Marqueur non trouvé', 'error');
+        return;
+      }
+
+      associateMarker(marker.id);
+    }
+
+    async function associateMarker(markerId) {
+      if (!currentNoteId) return;
+
+      showLoading();
+      try {
+        const { error } = await db.from('notes')
+          .update({ marker_id: markerId })
+          .eq('id', currentNoteId);
+        if (error) throw error;
+
+        const idx = notes.findIndex(n => n.id === currentNoteId);
+        if (idx !== -1) notes[idx].marker_id = markerId;
+
+        await loadNoteMarker(currentNoteId);
+        showToast('Marqueur associé', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur', 'error');
+      }
+      hideLoading();
+    }
+
+    async function dissociateMarker() {
+      if (!currentNoteId) return;
+      if (!confirm('Dissocier ce marqueur ?')) return;
+
+      showLoading();
+      try {
+        const { error } = await db.from('notes')
+          .update({ marker_id: null })
+          .eq('id', currentNoteId);
+        if (error) throw error;
+
+        const idx = notes.findIndex(n => n.id === currentNoteId);
+        if (idx !== -1) notes[idx].marker_id = null;
+
+        await loadNoteMarker(currentNoteId);
+        showToast('Marqueur dissocié', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur', 'error');
+      }
+      hideLoading();
     }
   </script>
 </body>
