@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maquette - Carte SVG Interactive</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-darkest: #0a0a0c;
+      --bg-dark: #12121a;
+      --bg-medium: #1a1a24;
+      --bg-light: #252532;
+      --bg-lighter: #2f2f40;
+      --text-primary: #e8e6e3;
+      --text-secondary: #a09c94;
+      --text-muted: #6b6860;
+      --accent-gold: #c9a227;
+      --accent-gold-light: #e3c754;
+      --accent-gold-dark: #8b7019;
+      --accent-red: #8b3a3a;
+      --accent-green: #3a6b3a;
+      --accent-blue: #3a5a8b;
+      --border-color: #3a3a4a;
+      --font-display: 'Cinzel', serif;
+      --font-body: 'Crimson Text', serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-darkest);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.8rem 1rem;
+      background: var(--bg-dark);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .header h1 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .header-actions { display: flex; gap: 0.5rem; align-items: center; }
+    .btn {
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      padding: 0.5rem 1rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-medium);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--bg-light); border-color: var(--accent-gold-dark); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-gold-dark), var(--accent-gold));
+      border-color: var(--accent-gold);
+      color: var(--bg-darkest);
+    }
+    .btn-icon {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    /* Level toggle */
+    .level-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 0.4rem 1rem;
+      background: var(--bg-darkest);
+      border-radius: 4px;
+    }
+    .level-toggle span { font-size: 0.8rem; color: var(--text-secondary); }
+    .toggle-switch {
+      position: relative;
+      width: 80px;
+      height: 32px;
+      background: var(--bg-light);
+      border-radius: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+    }
+    .toggle-option {
+      flex: 1;
+      text-align: center;
+      font-size: 0.7rem;
+      font-family: var(--font-display);
+      z-index: 1;
+      color: var(--text-muted);
+    }
+    .toggle-option.active { color: var(--bg-darkest); }
+    .toggle-slider {
+      position: absolute;
+      width: 38px;
+      height: 26px;
+      background: var(--accent-gold);
+      border-radius: 13px;
+      left: 3px;
+      transition: transform 0.2s;
+    }
+    .toggle-switch.level2 .toggle-slider {
+      transform: translateX(36px);
+    }
+
+    /* Main container */
+    .main-container {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Map area */
+    .map-area {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background:
+        repeating-linear-gradient(45deg, var(--bg-darkest) 0px, var(--bg-darkest) 10px, var(--bg-dark) 10px, var(--bg-dark) 20px);
+    }
+
+    /* Fake SVG map for mockup */
+    .svg-map {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 800px;
+      height: 600px;
+      background: linear-gradient(135deg, #1a2a1a 0%, #2a3a2a 50%, #1a2a1a 100%);
+      border: 2px solid var(--border-color);
+      border-radius: 8px;
+    }
+
+    /* Map elements */
+    .map-region {
+      position: absolute;
+      border: 2px dashed rgba(201, 162, 39, 0.3);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      color: rgba(201, 162, 39, 0.5);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .map-region:hover {
+      border-color: var(--accent-gold);
+      background: rgba(201, 162, 39, 0.1);
+      color: var(--accent-gold);
+    }
+
+    .map-marker {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      background: var(--accent-gold);
+      border: 2px solid var(--bg-darkest);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 0.75rem;
+      font-weight: bold;
+      color: var(--bg-darkest);
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    .map-marker:hover {
+      transform: translate(-50%, -50%) scale(1.2);
+      background: var(--accent-gold-light);
+    }
+
+    /* Niveau 2 markers (smaller, only visible on zoom) */
+    .map-marker.level2 {
+      width: 20px;
+      height: 20px;
+      font-size: 0.6rem;
+      background: var(--accent-blue);
+    }
+    .map-marker.level2:hover { background: #5a7aab; }
+
+    /* Roads/paths */
+    .map-road {
+      position: absolute;
+      background: rgba(139, 112, 25, 0.4);
+      transform-origin: left center;
+    }
+
+    /* Zoom controls */
+    .zoom-controls {
+      position: absolute;
+      bottom: 1rem;
+      right: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      z-index: 20;
+    }
+    .zoom-level {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      background: var(--bg-dark);
+      padding: 0.3rem 0.6rem;
+      border-radius: 4px;
+    }
+
+    /* Minimap */
+    .minimap {
+      position: absolute;
+      bottom: 1rem;
+      left: 1rem;
+      width: 150px;
+      height: 100px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      overflow: hidden;
+      z-index: 20;
+    }
+    .minimap-inner {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #1a2a1a 0%, #2a3a2a 50%, #1a2a1a 100%);
+      position: relative;
+    }
+    .minimap-viewport {
+      position: absolute;
+      border: 2px solid var(--accent-gold);
+      background: rgba(201, 162, 39, 0.2);
+      width: 40%;
+      height: 40%;
+      top: 30%;
+      left: 30%;
+    }
+    .minimap-label {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 0.2rem;
+      background: rgba(0,0,0,0.7);
+      font-size: 0.65rem;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+
+    /* Info panel (right sidebar) */
+    .info-panel {
+      width: 320px;
+      background: var(--bg-dark);
+      border-left: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .info-panel-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      background: var(--bg-medium);
+    }
+    .info-panel-header h2 {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .marker-badge {
+      display: inline-flex;
+      width: 24px;
+      height: 24px;
+      background: var(--accent-gold);
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: bold;
+      color: var(--bg-darkest);
+    }
+    .info-panel-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+    }
+    .info-section {
+      margin-bottom: 1.5rem;
+    }
+    .info-section h3 {
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.5rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .info-section p { font-size: 0.9rem; line-height: 1.5; }
+
+    .linked-notes {
+      list-style: none;
+    }
+    .linked-note-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem;
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    .linked-note-item:hover { background: var(--bg-light); }
+    .note-type-badge {
+      font-size: 0.65rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 3px;
+      font-family: var(--font-display);
+    }
+    .type-pnj { background: #6b3a8b; }
+    .type-quete { background: var(--accent-gold-dark); }
+    .type-enigme { background: var(--accent-red); }
+
+    .info-panel-footer {
+      padding: 0.8rem;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      gap: 0.5rem;
+    }
+    .info-panel-footer .btn { flex: 1; }
+
+    /* Mockup annotation */
+    .mockup-note {
+      background: rgba(201, 162, 39, 0.15);
+      border-bottom: 1px solid var(--accent-gold);
+      padding: 0.6rem 1rem;
+      font-size: 0.85rem;
+      color: var(--accent-gold-light);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .mockup-note h3 { font-family: var(--font-display); white-space: nowrap; }
+    .mockup-note p { flex: 1; font-size: 0.8rem; }
+
+    /* Legend */
+    .map-legend {
+      position: absolute;
+      top: 1rem;
+      left: 1rem;
+      background: rgba(18, 18, 26, 0.9);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 0.8rem;
+      z-index: 20;
+    }
+    .legend-title {
+      font-family: var(--font-display);
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.5rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.75rem;
+      margin-bottom: 0.3rem;
+      color: var(--text-secondary);
+    }
+    .legend-marker {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1px solid var(--bg-darkest);
+    }
+    .legend-marker.gold { background: var(--accent-gold); }
+    .legend-marker.blue { background: var(--accent-blue); }
+  </style>
+</head>
+<body>
+  <div class="mockup-note">
+    <h3>📋 Maquette 3/3 : Carte SVG Interactive</h3>
+    <p>Carte composite créée dans Inkscape avec calques par niveau de zoom (_niveau1, _niveau2). Marqueurs cliquables liés aux notes. Toggle pour changer de niveau.</p>
+  </div>
+
+  <header class="header">
+    <h1>🗺️ Carte du Royaume de Valdris</h1>
+    <div class="header-actions">
+      <div class="level-toggle">
+        <span>Niveau de détail :</span>
+        <div class="toggle-switch">
+          <div class="toggle-slider"></div>
+          <div class="toggle-option active">Vue</div>
+          <div class="toggle-option">Détail</div>
+        </div>
+      </div>
+      <button class="btn">📍 Liste marqueurs</button>
+      <button class="btn">🚪 Retour</button>
+    </div>
+  </header>
+
+  <div class="main-container">
+    <div class="map-area">
+      <!-- Fake SVG map representation -->
+      <div class="svg-map">
+        <!-- Regions -->
+        <div class="map-region" style="top: 10%; left: 10%; width: 25%; height: 30%;">
+          Forêt de Brume
+        </div>
+        <div class="map-region" style="top: 50%; left: 15%; width: 20%; height: 25%;">
+          Marais de l'Ombre
+        </div>
+        <div class="map-region" style="top: 20%; left: 60%; width: 30%; height: 35%;">
+          Montagnes du Nord
+        </div>
+
+        <!-- Roads -->
+        <div class="map-road" style="top: 55%; left: 40%; width: 150px; height: 4px; transform: rotate(-15deg);"></div>
+        <div class="map-road" style="top: 45%; left: 45%; width: 100px; height: 4px; transform: rotate(30deg);"></div>
+
+        <!-- Level 1 markers (always visible) -->
+        <div class="map-marker" style="top: 50%; left: 45%;" title="Valdris">1</div>
+        <div class="map-marker" style="top: 25%; left: 70%;" title="Tour de Miraval">12</div>
+        <div class="map-marker" style="top: 65%; left: 30%;" title="Cryptes de Valdris">8</div>
+        <div class="map-marker" style="top: 35%; left: 20%;" title="Village de Brume">3</div>
+
+        <!-- Level 2 markers (visible on zoom) -->
+        <div class="map-marker level2" style="top: 48%; left: 48%;">2</div>
+        <div class="map-marker level2" style="top: 52%; left: 42%;">4</div>
+        <div class="map-marker level2" style="top: 28%; left: 68%;">13</div>
+      </div>
+
+      <!-- Legend -->
+      <div class="map-legend">
+        <div class="legend-title">LÉGENDE</div>
+        <div class="legend-item">
+          <div class="legend-marker gold"></div>
+          Marqueur niveau 1
+        </div>
+        <div class="legend-item">
+          <div class="legend-marker blue"></div>
+          Marqueur niveau 2
+        </div>
+      </div>
+
+      <!-- Minimap -->
+      <div class="minimap">
+        <div class="minimap-inner">
+          <div class="minimap-viewport"></div>
+        </div>
+        <div class="minimap-label">Royaume de Valdris</div>
+      </div>
+
+      <!-- Zoom controls -->
+      <div class="zoom-controls">
+        <button class="btn btn-icon">➕</button>
+        <div class="zoom-level">75%</div>
+        <button class="btn btn-icon">➖</button>
+        <button class="btn btn-icon">↺</button>
+      </div>
+    </div>
+
+    <!-- Info panel (shown when marker selected) -->
+    <aside class="info-panel">
+      <div class="info-panel-header">
+        <h2>
+          <span class="marker-badge">12</span>
+          Tour de Miraval
+        </h2>
+      </div>
+      <div class="info-panel-content">
+        <div class="info-section">
+          <h3>Description</h3>
+          <p>
+            Ancienne tour de mage située au nord du royaume, au pied des Montagnes du Nord.
+            Habitée par Eldric le Sage depuis plus de 50 ans.
+          </p>
+        </div>
+
+        <div class="info-section">
+          <h3>Notes liées (3)</h3>
+          <ul class="linked-notes">
+            <li class="linked-note-item">
+              <span class="note-type-badge type-pnj">PNJ</span>
+              Eldric le Sage
+            </li>
+            <li class="linked-note-item">
+              <span class="note-type-badge type-quete">Quête</span>
+              Le Grimoire Perdu
+            </li>
+            <li class="linked-note-item">
+              <span class="note-type-badge type-enigme">Énigme</span>
+              Les trois sceaux
+            </li>
+          </ul>
+        </div>
+
+        <div class="info-section">
+          <h3>Informations techniques</h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted);">
+            ID marqueur : marqueur_12<br>
+            Calque : lieux_niveau1<br>
+            Coordonnées SVG : (1250, 420)
+          </p>
+        </div>
+      </div>
+      <div class="info-panel-footer">
+        <button class="btn">📝 Voir la note</button>
+        <button class="btn btn-primary">🧭 Centrer</button>
+      </div>
+    </aside>
+  </div>
+</body>
+</html>

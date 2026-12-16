@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maquette - Tableau de bord Notes + Menu latéral</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-darkest: #0a0a0c;
+      --bg-dark: #12121a;
+      --bg-medium: #1a1a24;
+      --bg-light: #252532;
+      --bg-lighter: #2f2f40;
+      --text-primary: #e8e6e3;
+      --text-secondary: #a09c94;
+      --text-muted: #6b6860;
+      --accent-gold: #c9a227;
+      --accent-gold-light: #e3c754;
+      --accent-gold-dark: #8b7019;
+      --accent-red: #8b3a3a;
+      --accent-green: #3a6b3a;
+      --accent-blue: #3a5a8b;
+      --accent-purple: #6b3a8b;
+      --border-color: #3a3a4a;
+      --font-display: 'Cinzel', serif;
+      --font-body: 'Crimson Text', serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-darkest);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* Menu latéral */
+    .nav-menu {
+      position: fixed;
+      top: 0;
+      left: -260px;
+      width: 260px;
+      height: 100vh;
+      background: var(--bg-dark);
+      border-right: 1px solid var(--border-color);
+      z-index: 1000;
+      transition: left 0.3s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .nav-menu.open { left: 0; }
+
+    .nav-header {
+      padding: 1.2rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-medium);
+    }
+    .nav-header h2 {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      color: var(--accent-gold);
+    }
+    .nav-close {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+    .nav-close:hover { color: var(--text-primary); }
+
+    .nav-user {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+    .nav-avatar {
+      width: 40px;
+      height: 40px;
+      background: var(--accent-gold);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: bold;
+      color: var(--bg-darkest);
+    }
+    .nav-user-info .name { font-size: 0.95rem; }
+    .nav-user-info .role { font-size: 0.8rem; color: var(--text-muted); }
+
+    .nav-links {
+      flex: 1;
+      padding: 1rem 0;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 0.9rem 1.2rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .nav-link:hover {
+      background: var(--bg-light);
+      color: var(--text-primary);
+    }
+    .nav-link.active {
+      background: var(--bg-lighter);
+      color: var(--accent-gold);
+      border-left: 3px solid var(--accent-gold);
+    }
+    .nav-link .icon { font-size: 1.1rem; width: 24px; text-align: center; }
+    .nav-link .badge {
+      margin-left: auto;
+      background: var(--bg-lighter);
+      padding: 0.15rem 0.5rem;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .nav-link.active .badge { background: var(--accent-gold-dark); color: var(--text-primary); }
+
+    .nav-divider {
+      height: 1px;
+      background: var(--border-color);
+      margin: 0.5rem 1rem;
+    }
+
+    .nav-footer {
+      padding: 1rem;
+      border-top: 1px solid var(--border-color);
+    }
+    .nav-footer .nav-link { padding: 0.7rem 1rem; font-size: 0.85rem; }
+
+    /* Overlay */
+    .nav-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 999;
+      display: none;
+    }
+    .nav-overlay.open { display: block; }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      padding: 0.8rem 1rem;
+      background: var(--bg-dark);
+      border-bottom: 1px solid var(--border-color);
+      gap: 1rem;
+    }
+    .menu-btn {
+      background: none;
+      border: none;
+      color: var(--text-primary);
+      font-size: 1.3rem;
+      cursor: pointer;
+      padding: 0.3rem;
+    }
+    .menu-btn:hover { color: var(--accent-gold); }
+    .header h1 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--accent-gold);
+      flex: 1;
+    }
+    .header-actions { display: flex; gap: 0.5rem; }
+    .btn {
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      padding: 0.5rem 1rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-medium);
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--bg-light); border-color: var(--accent-gold-dark); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-gold-dark), var(--accent-gold));
+      border-color: var(--accent-gold);
+      color: var(--bg-darkest);
+    }
+
+    /* Main content */
+    .main-content {
+      padding: 1.5rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* Search bar */
+    .search-section {
+      margin-bottom: 1.5rem;
+    }
+    .search-bar {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .search-bar input {
+      flex: 1;
+      padding: 0.8rem 1rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-dark);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 1rem;
+    }
+    .search-bar input:focus { outline: none; border-color: var(--accent-gold); }
+    .search-bar input::placeholder { color: var(--text-muted); }
+
+    /* Stats cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      padding: 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .stat-card:hover {
+      border-color: var(--accent-gold-dark);
+      transform: translateY(-2px);
+    }
+    .stat-card.active {
+      border-color: var(--accent-gold);
+      background: var(--bg-medium);
+    }
+    .stat-icon { font-size: 1.5rem; margin-bottom: 0.3rem; }
+    .stat-count {
+      font-family: var(--font-display);
+      font-size: 1.8rem;
+      color: var(--accent-gold);
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Section title */
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .section-title a {
+      font-size: 0.8rem;
+      color: var(--accent-gold);
+      text-decoration: none;
+    }
+    .section-title a:hover { text-decoration: underline; }
+
+    /* Notes grid */
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .note-card {
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      padding: 1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .note-card:hover {
+      border-color: var(--accent-gold-dark);
+      background: var(--bg-medium);
+    }
+    .note-card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .note-category-badge {
+      font-size: 0.65rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 3px;
+      font-family: var(--font-display);
+    }
+    .cat-pnj { background: var(--accent-purple); }
+    .cat-lieu { background: var(--accent-blue); }
+    .cat-quete { background: var(--accent-gold-dark); }
+    .cat-objet { background: var(--accent-green); }
+    .cat-enigme { background: var(--accent-red); }
+
+    .note-card-title {
+      font-size: 1rem;
+      margin-bottom: 0.3rem;
+    }
+    .note-card-preview {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .note-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.8rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--border-color);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .note-links { display: flex; align-items: center; gap: 0.3rem; }
+
+    /* Quick actions */
+    .quick-actions {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .quick-action {
+      flex: 1;
+      min-width: 200px;
+      background: var(--bg-dark);
+      border: 1px dashed var(--border-color);
+      padding: 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .quick-action:hover {
+      border-color: var(--accent-gold);
+      border-style: solid;
+    }
+    .quick-action .icon {
+      font-size: 2rem;
+      margin-bottom: 0.5rem;
+    }
+    .quick-action .label {
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    /* Mockup annotation */
+    .mockup-note {
+      background: rgba(201, 162, 39, 0.15);
+      border-bottom: 1px solid var(--accent-gold);
+      padding: 0.6rem 1rem;
+      font-size: 0.8rem;
+      color: var(--accent-gold-light);
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .mockup-note h3 { font-family: var(--font-display); white-space: nowrap; }
+    .mockup-note p { flex: 1; }
+    .mockup-tip {
+      background: var(--accent-gold);
+      color: var(--bg-darkest);
+      padding: 0.2rem 0.5rem;
+      border-radius: 3px;
+      font-size: 0.7rem;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="mockup-note">
+    <h3>📋 Maquette 2b : Tableau de bord Notes + Menu latéral</h3>
+    <p>Vue d'ensemble avec compteurs par catégorie, notes récentes, recherche. Menu hamburger pour naviguer entre les modules.</p>
+    <span class="mockup-tip">Cliquer sur ☰ pour ouvrir le menu</span>
+  </div>
+
+  <!-- Menu latéral rétractable -->
+  <nav class="nav-menu" id="navMenu">
+    <div class="nav-header">
+      <h2>⚔️ Fog of War</h2>
+      <button class="nav-close" onclick="toggleMenu()">✕</button>
+    </div>
+
+    <div class="nav-user">
+      <div class="nav-avatar">S</div>
+      <div class="nav-user-info">
+        <div class="name">Simon</div>
+        <div class="role">Administrateur</div>
+      </div>
+    </div>
+
+    <div class="nav-links">
+      <a class="nav-link" href="#">
+        <span class="icon">🗺️</span>
+        Cartes (Brouillard)
+      </a>
+      <a class="nav-link" href="#">
+        <span class="icon">🌍</span>
+        Carte du monde
+      </a>
+      <div class="nav-divider"></div>
+      <a class="nav-link active" href="#">
+        <span class="icon">📜</span>
+        Notes
+        <span class="badge">24</span>
+      </a>
+      <a class="nav-link" href="#" style="opacity: 0.5;">
+        <span class="icon">👤</span>
+        Personnages
+        <span style="font-size: 0.7rem; color: var(--text-muted);">(à venir)</span>
+      </a>
+    </div>
+
+    <div class="nav-footer">
+      <a class="nav-link" href="#">
+        <span class="icon">⚙️</span>
+        Paramètres
+      </a>
+      <a class="nav-link" href="#">
+        <span class="icon">🚪</span>
+        Déconnexion
+      </a>
+    </div>
+  </nav>
+  <div class="nav-overlay" id="navOverlay" onclick="toggleMenu()"></div>
+
+  <!-- Header -->
+  <header class="header">
+    <button class="menu-btn" onclick="toggleMenu()">☰</button>
+    <h1>📜 Mes Notes</h1>
+    <div class="header-actions">
+      <button class="btn btn-primary">+ Nouvelle Note</button>
+    </div>
+  </header>
+
+  <!-- Main content -->
+  <main class="main-content">
+    <!-- Search -->
+    <div class="search-section">
+      <div class="search-bar">
+        <input type="text" placeholder="🔍 Rechercher dans toutes les notes...">
+        <button class="btn">Rechercher</button>
+      </div>
+    </div>
+
+    <!-- Stats par catégorie -->
+    <div class="stats-grid">
+      <div class="stat-card active">
+        <div class="stat-icon">📋</div>
+        <div class="stat-count">24</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">👤</div>
+        <div class="stat-count">8</div>
+        <div class="stat-label">PNJ</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🏰</div>
+        <div class="stat-count">6</div>
+        <div class="stat-label">Lieux</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⚔️</div>
+        <div class="stat-count">4</div>
+        <div class="stat-label">Quêtes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🔮</div>
+        <div class="stat-count">3</div>
+        <div class="stat-label">Objets</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">❓</div>
+        <div class="stat-count">3</div>
+        <div class="stat-label">Énigmes</div>
+      </div>
+    </div>
+
+    <!-- Notes récentes -->
+    <div class="section-title">
+      <span>📅 Notes récentes</span>
+      <a href="#">Voir toutes →</a>
+    </div>
+    <div class="notes-grid">
+      <div class="note-card">
+        <div class="note-card-header">
+          <span class="note-category-badge cat-pnj">PNJ</span>
+        </div>
+        <div class="note-card-title">Eldric le Sage</div>
+        <div class="note-card-preview">Vieux mage de la tour, connaît le secret du Grimoire Perdu. A été conseiller du roi...</div>
+        <div class="note-card-footer">
+          <span>Modifié il y a 2 jours</span>
+          <span class="note-links">🔗 5</span>
+        </div>
+      </div>
+      <div class="note-card">
+        <div class="note-card-header">
+          <span class="note-category-badge cat-quete">Quête</span>
+        </div>
+        <div class="note-card-title">Le Grimoire Perdu</div>
+        <div class="note-card-preview">Eldric nous a demandé de retrouver le grimoire dans les Cryptes de Valdris...</div>
+        <div class="note-card-footer">
+          <span>Modifié il y a 3 jours</span>
+          <span class="note-links">🔗 4</span>
+        </div>
+      </div>
+      <div class="note-card">
+        <div class="note-card-header">
+          <span class="note-category-badge cat-enigme">Énigme</span>
+        </div>
+        <div class="note-card-title">Les trois sceaux</div>
+        <div class="note-card-preview">Pour ouvrir la porte des cryptes, il faut activer les trois sceaux dans le bon ordre...</div>
+        <div class="note-card-footer">
+          <span>Modifié il y a 3 jours</span>
+          <span class="note-links">🔗 2</span>
+        </div>
+      </div>
+      <div class="note-card">
+        <div class="note-card-header">
+          <span class="note-category-badge cat-lieu">Lieu</span>
+        </div>
+        <div class="note-card-title">Tour de Miraval</div>
+        <div class="note-card-preview">Tour ancienne au nord de Valdris, habitée par Eldric le Sage depuis 50 ans...</div>
+        <div class="note-card-footer">
+          <span>Modifié il y a 5 jours</span>
+          <span class="note-links">🔗 3</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Actions rapides -->
+    <div class="section-title">
+      <span>⚡ Actions rapides</span>
+    </div>
+    <div class="quick-actions">
+      <div class="quick-action">
+        <div class="icon">📝</div>
+        <div class="label">Nouvelle note</div>
+      </div>
+      <div class="quick-action">
+        <div class="icon">🔗</div>
+        <div class="label">Notes sans liens</div>
+      </div>
+      <div class="quick-action">
+        <div class="icon">📍</div>
+        <div class="label">Notes sans position</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function toggleMenu() {
+      document.getElementById('navMenu').classList.toggle('open');
+      document.getElementById('navOverlay').classList.toggle('open');
+    }
+  </script>
+</body>
+</html>

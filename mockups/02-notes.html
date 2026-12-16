@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maquette - Interface Notes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-darkest: #0a0a0c;
+      --bg-dark: #12121a;
+      --bg-medium: #1a1a24;
+      --bg-light: #252532;
+      --bg-lighter: #2f2f40;
+      --text-primary: #e8e6e3;
+      --text-secondary: #a09c94;
+      --text-muted: #6b6860;
+      --accent-gold: #c9a227;
+      --accent-gold-light: #e3c754;
+      --accent-gold-dark: #8b7019;
+      --accent-red: #8b3a3a;
+      --accent-green: #3a6b3a;
+      --accent-blue: #3a5a8b;
+      --accent-purple: #6b3a8b;
+      --border-color: #3a3a4a;
+      --font-display: 'Cinzel', serif;
+      --font-body: 'Crimson Text', serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg-darkest);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: var(--bg-dark);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    .sidebar-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      background: var(--bg-medium);
+    }
+    .sidebar-header h2 {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .search-box {
+      padding: 0.8rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .search-box input {
+      width: 100%;
+      padding: 0.6rem 0.8rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-darkest);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+    }
+    .search-box input:focus { outline: none; border-color: var(--accent-gold); }
+    .search-box input::placeholder { color: var(--text-muted); }
+
+    .category-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .category-tab {
+      flex: 1;
+      padding: 0.6rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .category-tab:hover { color: var(--text-secondary); }
+    .category-tab.active {
+      color: var(--accent-gold);
+      border-bottom-color: var(--accent-gold);
+    }
+
+    .notes-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem;
+    }
+    .note-item {
+      padding: 0.8rem;
+      cursor: pointer;
+      border-radius: 4px;
+      margin-bottom: 0.3rem;
+      border-left: 3px solid transparent;
+    }
+    .note-item:hover { background: var(--bg-light); }
+    .note-item.selected {
+      background: var(--bg-lighter);
+      border-left-color: var(--accent-gold);
+    }
+    .note-item-title {
+      font-size: 0.95rem;
+      margin-bottom: 0.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .note-item-preview {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .note-category-badge {
+      font-size: 0.65rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 3px;
+      font-family: var(--font-display);
+    }
+    .cat-pnj { background: var(--accent-purple); }
+    .cat-lieu { background: var(--accent-blue); }
+    .cat-quete { background: var(--accent-gold-dark); color: var(--text-primary); }
+    .cat-objet { background: var(--accent-green); }
+    .cat-enigme { background: var(--accent-red); }
+
+    .sidebar-footer {
+      padding: 0.8rem;
+      border-top: 1px solid var(--border-color);
+    }
+    .btn {
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      padding: 0.6rem 1rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-medium);
+      color: var(--text-primary);
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn:hover { background: var(--bg-light); border-color: var(--accent-gold-dark); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-gold-dark), var(--accent-gold));
+      border-color: var(--accent-gold);
+      color: var(--bg-darkest);
+    }
+
+    /* Main content */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .note-header {
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+      background: var(--bg-medium);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .note-title-section h1 {
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .note-meta {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.3rem;
+    }
+    .note-actions { display: flex; gap: 0.5rem; }
+    .btn-icon {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+
+    .note-body {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    .note-content {
+      flex: 1;
+      padding: 1.5rem;
+      overflow-y: auto;
+    }
+    .note-content h2 {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      color: var(--text-secondary);
+      margin: 1.5rem 0 0.8rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .note-content h2:first-child { margin-top: 0; }
+    .note-content p {
+      line-height: 1.6;
+      margin-bottom: 0.8rem;
+    }
+    .note-content .highlight {
+      background: rgba(201, 162, 39, 0.2);
+      padding: 0.1rem 0.3rem;
+      border-radius: 2px;
+    }
+
+    /* Links panel */
+    .links-panel {
+      width: 280px;
+      background: var(--bg-dark);
+      border-left: 1px solid var(--border-color);
+      overflow-y: auto;
+    }
+    .links-panel-header {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border-color);
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .links-section {
+      padding: 0.8rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .links-section-title {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.5rem;
+    }
+    .link-item {
+      display: flex;
+      align-items: center;
+      padding: 0.5rem;
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      gap: 0.4rem;
+    }
+    .link-item:hover { background: var(--bg-light); }
+    .link-item .arrow { color: var(--text-muted); font-size: 0.7rem; }
+
+    /* Liens indirects (rang 2) - indentés */
+    .link-item.indirect {
+      margin-left: 1rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+    .link-item.indirect::before {
+      content: '└';
+      color: var(--text-muted);
+      margin-right: 0.3rem;
+    }
+
+    .add-link-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.5rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .add-link-btn:hover { color: var(--accent-gold); }
+
+    /* Map marker */
+    .map-marker-section {
+      padding: 1rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .map-marker-preview {
+      background: var(--bg-darkest);
+      border-radius: 4px;
+      padding: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+    .marker-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--accent-gold);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: bold;
+      color: var(--bg-darkest);
+    }
+    .marker-info {
+      flex: 1;
+    }
+    .marker-info .name { font-size: 0.9rem; }
+    .marker-info .coords { font-size: 0.75rem; color: var(--text-muted); }
+
+    /* Mockup annotation */
+    .mockup-note {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: rgba(201, 162, 39, 0.15);
+      border-bottom: 1px solid var(--accent-gold);
+      padding: 0.8rem 1rem;
+      font-size: 0.85rem;
+      color: var(--accent-gold-light);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .mockup-note h3 { font-family: var(--font-display); white-space: nowrap; }
+    .mockup-note p { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="mockup-note">
+    <h3>📋 Maquette 2/3 : Interface Notes</h3>
+    <p>Gestion des notes avec catégories, recherche, liens bidirectionnels (directs + indirects rang 2), et association aux marqueurs de carte.</p>
+  </div>
+
+  <aside class="sidebar" style="margin-top: 50px;">
+    <div class="sidebar-header">
+      <h2>📜 Mes Notes <span style="font-weight: normal; color: var(--text-secondary);">(24)</span></h2>
+    </div>
+
+    <div class="search-box">
+      <input type="text" placeholder="🔍 Rechercher dans les notes...">
+    </div>
+
+    <div class="category-tabs">
+      <div class="category-tab active">Tout</div>
+      <div class="category-tab">PNJ</div>
+      <div class="category-tab">Lieux</div>
+      <div class="category-tab">Quêtes</div>
+      <div class="category-tab">+</div>
+    </div>
+
+    <div class="notes-list">
+      <div class="note-item selected">
+        <div class="note-item-title">
+          <span class="note-category-badge cat-pnj">PNJ</span>
+          Eldric le Sage
+        </div>
+        <div class="note-item-preview">Vieux mage de la tour, connaît le secret de...</div>
+      </div>
+      <div class="note-item">
+        <div class="note-item-title">
+          <span class="note-category-badge cat-lieu">Lieu</span>
+          Tour de Miraval
+        </div>
+        <div class="note-item-preview">Tour ancienne au nord de Valdris...</div>
+      </div>
+      <div class="note-item">
+        <div class="note-item-title">
+          <span class="note-category-badge cat-quete">Quête</span>
+          Le Grimoire Perdu
+        </div>
+        <div class="note-item-preview">Eldric nous a demandé de retrouver...</div>
+      </div>
+      <div class="note-item">
+        <div class="note-item-title">
+          <span class="note-category-badge cat-enigme">Énigme</span>
+          Les trois sceaux
+        </div>
+        <div class="note-item-preview">Pour ouvrir la porte, il faut...</div>
+      </div>
+      <div class="note-item">
+        <div class="note-item-title">
+          <span class="note-category-badge cat-objet">Objet</span>
+          Clé de cristal
+        </div>
+        <div class="note-item-preview">Trouvée dans le tombeau de...</div>
+      </div>
+      <div class="note-item">
+        <div class="note-item-title">
+          <span class="note-category-badge cat-pnj">PNJ</span>
+          Kira l'Archère
+        </div>
+        <div class="note-item-preview">Rencontrée à la taverne du...</div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="btn btn-primary">+ Nouvelle Note</button>
+    </div>
+  </aside>
+
+  <main class="main-content" style="margin-top: 50px;">
+    <div class="note-header">
+      <div class="note-title-section">
+        <h1>
+          <span class="note-category-badge cat-pnj">PNJ</span>
+          Eldric le Sage
+        </h1>
+        <div class="note-meta">Créé le 15/12/2026 • Modifié il y a 2 jours</div>
+      </div>
+      <div class="note-actions">
+        <button class="btn btn-icon" title="Modifier">✏️</button>
+        <button class="btn btn-icon" title="Supprimer">🗑️</button>
+      </div>
+    </div>
+
+    <div class="note-body">
+      <div class="note-content">
+        <h2>Description</h2>
+        <p>
+          <strong>Eldric</strong> est un vieux mage qui vit reclus dans la <span class="highlight">Tour de Miraval</span>.
+          Il est l'un des derniers à connaître l'emplacement du <span class="highlight">Grimoire Perdu</span>.
+        </p>
+        <p>
+          Apparence : Grand, barbe blanche, yeux d'un bleu perçant. Porte une robe pourpre ornée de runes argentées.
+        </p>
+
+        <h2>Informations clés</h2>
+        <p>
+          • A été le conseiller du roi Aldric III pendant 40 ans<br>
+          • Possède un familier : un corbeau nommé Ombre<br>
+          • Semble méfiant envers les étrangers
+        </p>
+
+        <h2>Notes de session</h2>
+        <p>
+          <em>Session du 10/12 :</em> Nous avons gagné sa confiance en lui rapportant la <span class="highlight">Clé de cristal</span>.
+          Il nous a révélé que le grimoire se trouve dans les <span class="highlight">Cryptes de Valdris</span>.
+        </p>
+        <p>
+          <em>Session du 14/12 :</em> Il nous a donné un indice sur <span class="highlight">Les trois sceaux</span>
+          qui protègent l'entrée des cryptes.
+        </p>
+
+        <h2>Citations mémorables</h2>
+        <p>
+          <em>"Le savoir est une clé, mais toutes les portes ne méritent pas d'être ouvertes."</em>
+        </p>
+      </div>
+
+      <aside class="links-panel">
+        <div class="links-panel-header">
+          🔗 Liens
+          <span style="font-size: 0.8rem; color: var(--text-muted);">7</span>
+        </div>
+
+        <div class="links-section">
+          <div class="links-section-title">Liens directs (5)</div>
+          <div class="link-item">
+            <span class="note-category-badge cat-lieu">Lieu</span>
+            Tour de Miraval
+            <span class="arrow">→</span>
+          </div>
+          <div class="link-item indirect">
+            <span class="note-category-badge cat-lieu">Lieu</span>
+            Valdris
+          </div>
+
+          <div class="link-item">
+            <span class="note-category-badge cat-quete">Quête</span>
+            Le Grimoire Perdu
+            <span class="arrow">→</span>
+          </div>
+          <div class="link-item indirect">
+            <span class="note-category-badge cat-lieu">Lieu</span>
+            Cryptes de Valdris
+          </div>
+
+          <div class="link-item">
+            <span class="note-category-badge cat-objet">Objet</span>
+            Clé de cristal
+            <span class="arrow">→</span>
+          </div>
+
+          <div class="link-item">
+            <span class="note-category-badge cat-enigme">Énigme</span>
+            Les trois sceaux
+            <span class="arrow">→</span>
+          </div>
+
+          <div class="link-item">
+            <span class="note-category-badge cat-pnj">PNJ</span>
+            Roi Aldric III
+            <span class="arrow">→</span>
+          </div>
+
+          <div class="add-link-btn">+ Ajouter un lien</div>
+        </div>
+
+        <div class="map-marker-section">
+          <div class="links-section-title">Position sur la carte</div>
+          <div class="map-marker-preview">
+            <div class="marker-icon">12</div>
+            <div class="marker-info">
+              <div class="name">Tour de Miraval</div>
+              <div class="coords">Carte "Royaume de Valdris" • Zone Nord</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
