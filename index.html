@@ -747,6 +747,162 @@
       color: var(--accent-gold);
     }
 
+    /* SVG Map View */
+    .svgmap-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-darkest);
+      overflow: hidden;
+    }
+    .svgmap-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      background: var(--bg-medium);
+      border-bottom: 1px solid var(--border-color);
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .svgmap-header h1 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      font-size: 1.3rem;
+      color: var(--accent-gold);
+    }
+    .svgmap-header-left, .svgmap-header-right {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .level-buttons {
+      display: flex;
+      gap: 0.25rem;
+    }
+    .level-btn {
+      padding: 0.4rem 0.8rem;
+      font-size: 0.85rem;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .level-btn:first-child { border-radius: 4px 0 0 4px; }
+    .level-btn:last-child { border-radius: 0 4px 4px 0; }
+    .level-btn.active {
+      background: var(--accent-gold-dark);
+      border-color: var(--accent-gold);
+      color: var(--text-primary);
+    }
+    .level-btn:hover:not(.active) {
+      background: var(--bg-lighter);
+    }
+
+    .svgmap-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: repeating-linear-gradient(45deg, var(--bg-darkest) 0px, var(--bg-darkest) 10px, var(--bg-dark) 10px, var(--bg-dark) 20px);
+    }
+    .svgmap-wrapper {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform-origin: center center;
+      cursor: grab;
+    }
+    .svgmap-wrapper:active { cursor: grabbing; }
+    .svgmap-content {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .svgmap-content svg {
+      max-width: none;
+      display: block;
+    }
+    /* Style des marqueurs dans le SVG */
+    .svgmap-content svg [id^="marqueur_"] {
+      cursor: pointer;
+      transition: transform 0.2s, filter 0.2s;
+    }
+    .svgmap-content svg [id^="marqueur_"]:hover {
+      filter: drop-shadow(0 0 8px var(--accent-gold));
+    }
+
+    .svgmap-empty {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-secondary);
+    }
+    .svgmap-empty-icon { font-size: 4rem; margin-bottom: 1rem; }
+
+    .svgmap-zoom-controls {
+      position: absolute;
+      bottom: 1rem;
+      right: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 0.5rem;
+    }
+    .svgmap-zoom-controls .zoom-level {
+      text-align: center;
+      font-size: 0.8rem;
+      padding: 0.25rem;
+    }
+
+    /* Popup marqueur */
+    .marker-popup {
+      position: absolute;
+      width: 300px;
+      background: var(--bg-medium);
+      border: 1px solid var(--accent-gold);
+      border-radius: 6px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      overflow: hidden;
+    }
+    .marker-popup-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 0.75rem;
+      background: var(--bg-lighter);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .marker-popup-category {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.4rem;
+      border-radius: 3px;
+      background: var(--accent-gold-dark);
+      color: var(--text-primary);
+    }
+    .marker-popup-title {
+      flex: 1;
+      font-weight: 600;
+      color: var(--accent-gold);
+    }
+    .marker-popup-content {
+      padding: 0.75rem;
+      font-size: 0.9rem;
+      max-height: 150px;
+      overflow-y: auto;
+      color: var(--text-secondary);
+    }
+    .marker-popup-footer {
+      padding: 0.5rem 0.75rem;
+      border-top: 1px solid var(--border-color);
+      text-align: right;
+    }
+
     /* Tablette paysage (800px - 1200px) */
     @media (min-width: 800px) and (max-width: 1200px) {
       body { font-size: 18px; }
@@ -1063,6 +1219,55 @@
     </div>
   </div>
 
+  <!-- SVG Map View -->
+  <div id="svgmap-view" class="svgmap-view" style="display: none;">
+    <header class="svgmap-header">
+      <div class="svgmap-header-left">
+        <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 🗺️ Carte du Monde</h1>
+      </div>
+      <div class="svgmap-header-right">
+        <div class="level-buttons" id="level-buttons">
+          <!-- Filled by JS -->
+        </div>
+        <input type="file" id="svg-upload-input" accept=".svg" onchange="uploadSvgMap(event)" class="hidden">
+        <button class="btn btn-sm" onclick="document.getElementById('svg-upload-input').click()">📤 Importer SVG</button>
+      </div>
+    </header>
+
+    <div class="svgmap-container" id="svgmap-container">
+      <div class="svgmap-wrapper" id="svgmap-wrapper">
+        <div class="svgmap-content" id="svgmap-content">
+          <!-- SVG loaded here -->
+          <div class="svgmap-empty" id="svgmap-empty">
+            <div class="svgmap-empty-icon">🗺️</div>
+            <p>Aucune carte importée</p>
+            <p style="font-size: 0.9rem; color: var(--text-muted);">Importez un fichier SVG créé avec Inkscape</p>
+            <button class="btn btn-primary" onclick="document.getElementById('svg-upload-input').click()" style="margin-top: 1rem;">📤 Importer une carte</button>
+          </div>
+        </div>
+      </div>
+      <div class="svgmap-zoom-controls">
+        <button class="btn btn-icon" onclick="svgMapZoomIn()">➕</button>
+        <div class="zoom-level" id="svgmap-zoom-level">100%</div>
+        <button class="btn btn-icon" onclick="svgMapZoomOut()">➖</button>
+        <button class="btn btn-icon" onclick="svgMapResetZoom()">↺</button>
+      </div>
+    </div>
+
+    <!-- Note preview popup -->
+    <div class="marker-popup" id="marker-popup" style="display: none;">
+      <div class="marker-popup-header">
+        <span class="marker-popup-category" id="popup-category"></span>
+        <span class="marker-popup-title" id="popup-title"></span>
+        <button class="btn btn-sm" onclick="closeMarkerPopup()">✕</button>
+      </div>
+      <div class="marker-popup-content" id="popup-content"></div>
+      <div class="marker-popup-footer">
+        <button class="btn btn-sm btn-primary" onclick="openNoteFromPopup()">Ouvrir la note</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Note Create/Edit Modal -->
   <div class="modal-overlay" id="note-modal">
     <div class="modal" style="width: 500px; max-height: 90vh;">
@@ -1370,6 +1575,7 @@
       document.getElementById('app').classList.remove('active');
       document.getElementById('player-view').style.display = 'none';
       document.getElementById('notes-view').style.display = 'none';
+      document.getElementById('svgmap-view').style.display = 'none';
 
       // Mettre à jour les liens actifs
       document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
@@ -1387,9 +1593,8 @@
           setupPlayerRealtime();
         }
       } else if (page === 'svgmap') {
-        // TODO: Implémenter la vue carte SVG
-        showToast('Carte du monde - À venir', 'info');
-        document.getElementById('player-view').style.display = 'flex';
+        document.getElementById('svgmap-view').style.display = 'flex';
+        loadSvgMap();
       } else if (page === 'notes') {
         document.getElementById('notes-view').style.display = 'flex';
         document.getElementById('notes-dashboard').style.display = 'block';
@@ -1406,6 +1611,7 @@
       document.getElementById('app').classList.remove('active');
       document.getElementById('player-view').style.display = 'none';
       document.getElementById('notes-view').style.display = 'none';
+      document.getElementById('svgmap-view').style.display = 'none';
       document.getElementById('login-screen').style.display = 'flex';
       document.getElementById('login-username').value = '';
       document.getElementById('login-password').value = '';
@@ -3305,6 +3511,357 @@
         }
       }
     });
+
+    // ========== SVG MAP ==========
+    let currentSvgMap = null;
+    let svgMapZoom = 1;
+    let svgMapPanX = 0;
+    let svgMapPanY = 0;
+    let svgLevels = [];
+    let activeLevels = new Set();
+    let popupNoteId = null;
+
+    async function loadSvgMap() {
+      try {
+        const { data: maps } = await db.from('svg_maps').select('*').eq('is_active', true).limit(1);
+
+        if (maps && maps.length > 0) {
+          currentSvgMap = maps[0];
+          await displaySvgMap(currentSvgMap.svg_path);
+        } else {
+          document.getElementById('svgmap-empty').style.display = 'block';
+          document.getElementById('level-buttons').innerHTML = '';
+        }
+      } catch (err) {
+        console.error('Error loading SVG map:', err);
+      }
+    }
+
+    async function displaySvgMap(svgUrl) {
+      try {
+        const response = await fetch(svgUrl);
+        const svgText = await response.text();
+
+        const container = document.getElementById('svgmap-content');
+        container.innerHTML = svgText;
+        document.getElementById('svgmap-empty').style.display = 'none';
+
+        const svg = container.querySelector('svg');
+        if (svg) {
+          // Extraire les niveaux (groupes avec _niveau dans l'ID)
+          detectLevels(svg);
+          renderLevelButtons();
+
+          // Attacher les événements aux marqueurs
+          setupMarkerEvents(svg);
+
+          // Configurer le pan/zoom
+          setupSvgMapEvents();
+          svgMapResetZoom();
+        }
+      } catch (err) {
+        console.error('Error displaying SVG:', err);
+        showToast('Erreur lors du chargement de la carte', 'error');
+      }
+    }
+
+    function detectLevels(svg) {
+      svgLevels = [];
+      activeLevels.clear();
+
+      // Chercher tous les éléments avec un ID contenant "_niveau"
+      const allElements = svg.querySelectorAll('[id*="_niveau"]');
+      const levelSet = new Set();
+
+      allElements.forEach(el => {
+        const match = el.id.match(/_niveau(\d+)/i);
+        if (match) {
+          levelSet.add(parseInt(match[1]));
+        }
+      });
+
+      svgLevels = Array.from(levelSet).sort((a, b) => a - b);
+
+      // Activer tous les niveaux par défaut
+      svgLevels.forEach(l => activeLevels.add(l));
+    }
+
+    function renderLevelButtons() {
+      const container = document.getElementById('level-buttons');
+
+      if (svgLevels.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+
+      container.innerHTML = svgLevels.map(level => `
+        <button class="level-btn ${activeLevels.has(level) ? 'active' : ''}"
+                onclick="toggleLevel(${level})">
+          Niv. ${level}
+        </button>
+      `).join('');
+    }
+
+    function toggleLevel(level) {
+      if (activeLevels.has(level)) {
+        activeLevels.delete(level);
+      } else {
+        activeLevels.add(level);
+      }
+
+      renderLevelButtons();
+      updateLevelVisibility();
+    }
+
+    function updateLevelVisibility() {
+      const svg = document.querySelector('#svgmap-content svg');
+      if (!svg) return;
+
+      svgLevels.forEach(level => {
+        const elements = svg.querySelectorAll(`[id*="_niveau${level}"]`);
+        elements.forEach(el => {
+          el.style.display = activeLevels.has(level) ? '' : 'none';
+        });
+      });
+    }
+
+    function setupMarkerEvents(svg) {
+      // Trouver tous les marqueurs (ID commençant par marqueur_)
+      const markerElements = svg.querySelectorAll('[id^="marqueur_"]');
+
+      markerElements.forEach(marker => {
+        marker.style.cursor = 'pointer';
+
+        marker.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const markerId = marker.id;
+          const markerNumber = parseInt(markerId.replace('marqueur_', ''));
+          showMarkerPopup(markerNumber, e);
+        });
+      });
+    }
+
+    async function showMarkerPopup(markerNumber, event) {
+      // Chercher la note associée à ce numéro de marqueur
+      const marker = markers.find(m => m.number === markerNumber);
+      if (!marker) {
+        showToast(`Marqueur ${markerNumber} non trouvé en base`, 'error');
+        return;
+      }
+
+      // Chercher la note liée à ce marqueur
+      const note = notes.find(n => n.marker_id === marker.id);
+      if (!note) {
+        showToast(`Aucune note liée au marqueur ${markerNumber}`, 'info');
+        return;
+      }
+
+      popupNoteId = note.id;
+
+      const category = noteCategories.find(c => c.id === note.category_id);
+      const preview = note.content ? note.content.substring(0, 150) + '...' : 'Pas de contenu';
+
+      document.getElementById('popup-category').textContent = category?.name || 'Note';
+      document.getElementById('popup-title').textContent = note.title;
+      document.getElementById('popup-content').textContent = preview;
+
+      const popup = document.getElementById('marker-popup');
+
+      // Positionner le popup près du clic
+      const container = document.getElementById('svgmap-container');
+      const rect = container.getBoundingClientRect();
+      let x = event.clientX - rect.left + 10;
+      let y = event.clientY - rect.top + 10;
+
+      // Éviter que le popup sorte de l'écran
+      if (x + 310 > rect.width) x = rect.width - 320;
+      if (y + 200 > rect.height) y = rect.height - 210;
+
+      popup.style.left = x + 'px';
+      popup.style.top = y + 'px';
+      popup.style.display = 'block';
+    }
+
+    function closeMarkerPopup() {
+      document.getElementById('marker-popup').style.display = 'none';
+      popupNoteId = null;
+    }
+
+    function openNoteFromPopup() {
+      if (popupNoteId) {
+        closeMarkerPopup();
+        navigateTo('notes');
+        setTimeout(() => openNoteDetail(popupNoteId), 100);
+      }
+    }
+
+    async function uploadSvgMap(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (!file.name.endsWith('.svg')) {
+        showToast('Veuillez sélectionner un fichier SVG', 'error');
+        return;
+      }
+
+      showLoading();
+      try {
+        // Upload vers Supabase Storage
+        const fileName = `svg-map-${Date.now()}.svg`;
+        const { data: uploadData, error: uploadError } = await db.storage
+          .from('images')
+          .upload(fileName, file, { contentType: 'image/svg+xml' });
+
+        if (uploadError) throw uploadError;
+
+        const { data: { publicUrl } } = db.storage.from('images').getPublicUrl(fileName);
+
+        // Désactiver les autres cartes
+        await db.from('svg_maps').update({ is_active: false }).eq('is_active', true);
+
+        // Créer l'entrée en base
+        const { data: mapData, error: mapError } = await db.from('svg_maps').insert({
+          name: file.name,
+          svg_path: publicUrl,
+          is_active: true
+        }).select().single();
+
+        if (mapError) throw mapError;
+
+        currentSvgMap = mapData;
+        await displaySvgMap(publicUrl);
+
+        showToast('Carte importée avec succès', 'success');
+      } catch (err) {
+        console.error('Error uploading SVG:', err);
+        showToast('Erreur lors de l\'import', 'error');
+      }
+
+      event.target.value = '';
+      hideLoading();
+    }
+
+    // Pan/Zoom pour la carte SVG
+    function setupSvgMapEvents() {
+      const container = document.getElementById('svgmap-container');
+      const wrapper = document.getElementById('svgmap-wrapper');
+
+      let isPanning = false;
+      let startX, startY;
+
+      // Fermer le popup quand on clique ailleurs
+      container.addEventListener('click', (e) => {
+        if (!e.target.closest('.marker-popup') && !e.target.closest('[id^="marqueur_"]')) {
+          closeMarkerPopup();
+        }
+      });
+
+      // Mouse pan
+      container.addEventListener('mousedown', (e) => {
+        if (e.button === 0 && !e.target.closest('.marker-popup')) {
+          isPanning = true;
+          startX = e.clientX - svgMapPanX;
+          startY = e.clientY - svgMapPanY;
+          container.style.cursor = 'grabbing';
+        }
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        svgMapPanX = e.clientX - startX;
+        svgMapPanY = e.clientY - startY;
+        updateSvgMapTransform();
+      });
+
+      document.addEventListener('mouseup', () => {
+        isPanning = false;
+        container.style.cursor = '';
+      });
+
+      // Wheel zoom
+      container.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? -0.1 : 0.1;
+        svgMapZoom = Math.max(0.1, Math.min(5, svgMapZoom + delta));
+        updateSvgMapTransform();
+        document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+      }, { passive: false });
+
+      // Touch events
+      let touchStartDistance = 0;
+      let touchStartZoom = 1;
+
+      container.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          touchStartDistance = Math.hypot(
+            e.touches[1].clientX - e.touches[0].clientX,
+            e.touches[1].clientY - e.touches[0].clientY
+          );
+          touchStartZoom = svgMapZoom;
+        } else if (e.touches.length === 1) {
+          isPanning = true;
+          startX = e.touches[0].clientX - svgMapPanX;
+          startY = e.touches[0].clientY - svgMapPanY;
+        }
+      }, { passive: false });
+
+      container.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          const currentDistance = Math.hypot(
+            e.touches[1].clientX - e.touches[0].clientX,
+            e.touches[1].clientY - e.touches[0].clientY
+          );
+          svgMapZoom = Math.max(0.1, Math.min(5, touchStartZoom * (currentDistance / touchStartDistance)));
+          updateSvgMapTransform();
+          document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+        } else if (isPanning && e.touches.length === 1) {
+          svgMapPanX = e.touches[0].clientX - startX;
+          svgMapPanY = e.touches[0].clientY - startY;
+          updateSvgMapTransform();
+        }
+      }, { passive: false });
+
+      container.addEventListener('touchend', () => {
+        isPanning = false;
+      });
+    }
+
+    function updateSvgMapTransform() {
+      const wrapper = document.getElementById('svgmap-wrapper');
+      wrapper.style.transform = `translate(-50%, -50%) translate(${svgMapPanX}px, ${svgMapPanY}px) scale(${svgMapZoom})`;
+    }
+
+    function svgMapZoomIn() {
+      svgMapZoom = Math.min(5, svgMapZoom + 0.1);
+      updateSvgMapTransform();
+      document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+    }
+
+    function svgMapZoomOut() {
+      svgMapZoom = Math.max(0.1, svgMapZoom - 0.1);
+      updateSvgMapTransform();
+      document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+    }
+
+    function svgMapResetZoom() {
+      const container = document.getElementById('svgmap-container');
+      const svg = document.querySelector('#svgmap-content svg');
+      if (!svg) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const svgRect = svg.getBoundingClientRect();
+
+      // Calculer le zoom pour que le SVG tienne dans le conteneur
+      const scaleX = containerRect.width / (svgRect.width / svgMapZoom);
+      const scaleY = containerRect.height / (svgRect.height / svgMapZoom);
+      svgMapZoom = Math.min(scaleX, scaleY) * 0.9;
+
+      svgMapPanX = 0;
+      svgMapPanY = 0;
+      updateSvgMapTransform();
+      document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+    }
   </script>
 </body>
 </html>
