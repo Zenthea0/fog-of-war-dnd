@@ -3756,9 +3756,7 @@
 
       if (newMarkerNumbers.length > 0) {
         const newMarkers = newMarkerNumbers.map(num => ({
-          number: num,
-          x: 0,
-          y: 0
+          number: num
         }));
 
         const { error: insertError } = await db.from('markers').insert(newMarkers);
