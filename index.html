@@ -3096,13 +3096,19 @@
 
     // Marker association
     function showAssociateMarkerModal() {
+      console.log('Marqueurs disponibles:', markers);
+      console.log('Numéros disponibles:', markers.map(m => m.number));
+
       // For now, simple prompt - could be improved with a modal showing available markers
-      const markerNumber = prompt('Numéro du marqueur à associer:');
+      const availableNumbers = markers.map(m => m.number).join(', ') || 'aucun';
+      const markerNumber = prompt(`Numéro du marqueur à associer (disponibles: ${availableNumbers}):`);
       if (markerNumber === null) return;
+
+      console.log('Numéro saisi:', markerNumber, 'parsé:', parseInt(markerNumber));
 
       const marker = markers.find(m => m.number === parseInt(markerNumber));
       if (!marker) {
-        showToast('Marqueur non trouvé', 'error');
+        showToast(`Marqueur ${markerNumber} non trouvé (disponibles: ${availableNumbers})`, 'error');
         return;
       }
 
