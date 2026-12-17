@@ -3871,8 +3871,8 @@
 
         const { data: { publicUrl } } = db.storage.from('maps').getPublicUrl(fileName);
 
-        // Désactiver les autres cartes
-        await db.from('svg_maps').update({ is_active: false }).eq('is_active', true);
+        // Supprimer toutes les anciennes cartes SVG
+        await db.from('svg_maps').delete().neq('id', '00000000-0000-0000-0000-000000000000');
 
         // Créer l'entrée en base
         const { data: mapData, error: mapError } = await db.from('svg_maps').insert({
@@ -3974,6 +3974,7 @@
           updateSvgMapTransform();
           document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
         } else if (isPanning && e.touches.length === 1) {
+          e.preventDefault();
           svgMapPanX = e.touches[0].clientX - startX;
           svgMapPanY = e.touches[0].clientY - startY;
           updateSvgMapTransform();
