@@ -2721,6 +2721,10 @@
         const { data: notesData } = await db.from('notes').select('*').order('updated_at', { ascending: false });
         notes = notesData || [];
 
+        // Charger aussi les marqueurs pour l'association
+        const { data: markersData } = await db.from('markers').select('*');
+        markers = markersData || [];
+
         renderNotesStats();
         renderNotesGrid();
       } catch (err) {
