@@ -3865,8 +3865,27 @@
     function openNoteFromPopup() {
       if (popupNoteId) {
         closeMarkerPopup();
-        navigateTo('notes');
-        setTimeout(() => openNoteDetail(popupNoteId), 100);
+
+        // Navigation directe vers le détail de la note (sans toggle menu)
+        currentPage = 'notes';
+
+        // Masquer toutes les vues
+        document.getElementById('app').classList.remove('active');
+        document.getElementById('player-view').style.display = 'none';
+        document.getElementById('svgmap-view').style.display = 'none';
+
+        // Afficher la vue notes
+        document.getElementById('notes-view').style.display = 'flex';
+
+        // Mettre à jour les liens actifs
+        document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+        const activeLink = document.getElementById('nav-link-notes');
+        if (activeLink) activeLink.classList.add('active');
+
+        // Charger les notes puis ouvrir directement le détail
+        loadNotes().then(() => {
+          openNoteDetail(popupNoteId);
+        });
       }
     }
 
