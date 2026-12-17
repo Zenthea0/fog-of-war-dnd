@@ -3546,6 +3546,14 @@
 
     async function loadSvgMap() {
       try {
+        // Charger les notes et marqueurs pour les popups
+        const { data: notesData } = await db.from('notes').select('*');
+        notes = notesData || [];
+        const { data: markersData } = await db.from('markers').select('*');
+        markers = markersData || [];
+        const { data: cats } = await db.from('note_categories').select('*');
+        noteCategories = cats || [];
+
         const { data: maps } = await db.from('svg_maps').select('*').eq('is_active', true).limit(1);
 
         if (maps && maps.length > 0) {
@@ -3948,6 +3956,10 @@
       // Touch events
       let touchStartDistance = 0;
       let touchStartZoom = 1;
+      let touchStartPanX = 0;
+      let touchStartPanY = 0;
+      let pinchCenterX = 0;
+      let pinchCenterY = 0;
 
       container.addEventListener('touchstart', (e) => {
         if (e.touches.length === 2) {
@@ -3956,6 +3968,13 @@
             e.touches[1].clientY - e.touches[0].clientY
           );
           touchStartZoom = svgMapZoom;
+          touchStartPanX = svgMapPanX;
+          touchStartPanY = svgMapPanY;
+
+          // Centre du pinch par rapport au conteneur
+          const rect = container.getBoundingClientRect();
+          pinchCenterX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left - rect.width / 2;
+          pinchCenterY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top - rect.height / 2;
         } else if (e.touches.length === 1) {
           isPanning = true;
           startX = e.touches[0].clientX - svgMapPanX;
@@ -3970,7 +3989,14 @@
             e.touches[1].clientX - e.touches[0].clientX,
             e.touches[1].clientY - e.touches[0].clientY
           );
-          svgMapZoom = Math.max(0.1, Math.min(5, touchStartZoom * (currentDistance / touchStartDistance)));
+          const newZoom = Math.max(0.1, Math.min(5, touchStartZoom * (currentDistance / touchStartDistance)));
+          const zoomRatio = newZoom / touchStartZoom;
+
+          // Ajuster le pan pour zoomer vers le centre du pinch
+          svgMapPanX = pinchCenterX - (pinchCenterX - touchStartPanX) * zoomRatio;
+          svgMapPanY = pinchCenterY - (pinchCenterY - touchStartPanY) * zoomRatio;
+          svgMapZoom = newZoom;
+
           updateSvgMapTransform();
           document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
         } else if (isPanning && e.touches.length === 1) {
