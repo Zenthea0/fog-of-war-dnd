@@ -3706,35 +3706,65 @@
     async function syncSvgMarkers() {
       // Récupérer tous les marqueurs du SVG
       const svg = document.querySelector('#svgmap-content svg');
-      if (!svg) return;
+      if (!svg) {
+        console.log('syncSvgMarkers: pas de SVG trouvé');
+        return;
+      }
 
       const svgMarkerElements = svg.querySelectorAll('[id^="marqueur_"]');
       const svgMarkerNumbers = new Set();
 
       svgMarkerElements.forEach(el => {
+        console.log('Élément marqueur trouvé:', el.id);
         const num = parseInt(el.id.replace('marqueur_', ''));
         if (!isNaN(num)) svgMarkerNumbers.add(num);
       });
 
-      console.log('Marqueurs trouvés dans le SVG:', Array.from(svgMarkerNumbers));
+      const svgNumbers = Array.from(svgMarkerNumbers);
+      console.log('Numéros de marqueurs dans le SVG:', svgNumbers);
+
+      if (svgNumbers.length === 0) {
+        showToast('Aucun marqueur trouvé dans le SVG', 'info');
+        return;
+      }
 
       // Récupérer les marqueurs existants en base
-      const { data: existingMarkers } = await db.from('markers').select('*');
+      const { data: existingMarkers, error: fetchError } = await db.from('markers').select('*');
+      if (fetchError) {
+        console.error('Erreur fetch marqueurs:', fetchError);
+        showToast('Erreur: ' + fetchError.message, 'error');
+        return;
+      }
+
+      console.log('Marqueurs existants en base:', existingMarkers);
       const existingNumbers = new Set((existingMarkers || []).map(m => m.number));
 
+      // Supprimer les anciens marqueurs qui ne sont plus dans le SVG (sauf ceux liés à des notes)
+      const { data: notesWithMarkers } = await db.from('notes').select('marker_id').not('marker_id', 'is', null);
+      const markerIdsWithNotes = new Set((notesWithMarkers || []).map(n => n.marker_id));
+
+      const markersToDelete = (existingMarkers || [])
+        .filter(m => !svgMarkerNumbers.has(m.number) && !markerIdsWithNotes.has(m.id));
+
+      if (markersToDelete.length > 0) {
+        await db.from('markers').delete().in('id', markersToDelete.map(m => m.id));
+        console.log('Marqueurs supprimés:', markersToDelete.map(m => m.number));
+      }
+
       // Créer les nouveaux marqueurs (ceux dans le SVG mais pas en base)
-      const newMarkerNumbers = [...svgMarkerNumbers].filter(n => !existingNumbers.has(n));
+      const newMarkerNumbers = svgNumbers.filter(n => !existingNumbers.has(n));
 
       if (newMarkerNumbers.length > 0) {
         const newMarkers = newMarkerNumbers.map(num => ({
           number: num,
-          x: 0, // Position par défaut
+          x: 0,
           y: 0
         }));
 
-        const { error } = await db.from('markers').insert(newMarkers);
-        if (error) {
-          console.error('Erreur création marqueurs:', error);
+        const { error: insertError } = await db.from('markers').insert(newMarkers);
+        if (insertError) {
+          console.error('Erreur création marqueurs:', insertError);
+          showToast('Erreur création marqueurs: ' + insertError.message, 'error');
         } else {
           console.log('Nouveaux marqueurs créés:', newMarkerNumbers);
         }
@@ -3743,8 +3773,9 @@
       // Recharger la liste des marqueurs
       const { data: updatedMarkers } = await db.from('markers').select('*');
       markers = updatedMarkers || [];
+      console.log('Marqueurs après sync:', markers);
 
-      showToast(`${svgMarkerNumbers.size} marqueur(s) synchronisé(s)`, 'success');
+      showToast(`${svgNumbers.length} marqueur(s) synchronisé(s)`, 'success');
     }
 
     async function showMarkerPopup(markerNumber, event) {
