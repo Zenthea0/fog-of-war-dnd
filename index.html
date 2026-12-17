@@ -3706,15 +3706,15 @@
 
       showLoading();
       try {
-        // Upload vers Supabase Storage
+        // Upload vers Supabase Storage (bucket maps)
         const fileName = `svg-map-${Date.now()}.svg`;
         const { data: uploadData, error: uploadError } = await db.storage
-          .from('images')
+          .from('maps')
           .upload(fileName, file, { contentType: 'image/svg+xml' });
 
         if (uploadError) throw uploadError;
 
-        const { data: { publicUrl } } = db.storage.from('images').getPublicUrl(fileName);
+        const { data: { publicUrl } } = db.storage.from('maps').getPublicUrl(fileName);
 
         // Désactiver les autres cartes
         await db.from('svg_maps').update({ is_active: false }).eq('is_active', true);
