@@ -817,13 +817,13 @@
     }
     .svgmap-wrapper:active { cursor: grabbing; }
     .svgmap-content {
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: inline-block;
     }
     .svgmap-content svg {
       max-width: none;
       display: block;
+      min-width: 100px;
+      min-height: 100px;
     }
     /* Style des marqueurs dans le SVG */
     .svgmap-content svg [id^="marqueur_"] {
@@ -3562,6 +3562,22 @@
 
         const svg = container.querySelector('svg');
         if (svg) {
+          // S'assurer que le SVG a des dimensions
+          if (!svg.getAttribute('width') && !svg.getAttribute('height')) {
+            const viewBox = svg.getAttribute('viewBox');
+            if (viewBox) {
+              const parts = viewBox.split(/\s+/);
+              if (parts.length >= 4) {
+                svg.setAttribute('width', parts[2]);
+                svg.setAttribute('height', parts[3]);
+              }
+            } else {
+              // Dimensions par défaut si rien n'est défini
+              svg.setAttribute('width', '800');
+              svg.setAttribute('height', '600');
+            }
+          }
+
           // Extraire les niveaux (groupes avec _niveau dans l'ID)
           detectLevels(svg);
           renderLevelButtons();
@@ -3572,6 +3588,10 @@
           // Configurer le pan/zoom
           setupSvgMapEvents();
           svgMapResetZoom();
+
+          showToast(`Carte chargée (${svg.getAttribute('width')}x${svg.getAttribute('height')})`, 'success');
+        } else {
+          throw new Error('Élément SVG non trouvé dans le fichier');
         }
       } catch (err) {
         console.error('Error displaying SVG:', err);
