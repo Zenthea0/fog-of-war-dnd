@@ -3944,11 +3944,22 @@
         container.style.cursor = '';
       });
 
-      // Wheel zoom
+      // Wheel zoom centré sur le curseur
       container.addEventListener('wheel', (e) => {
         e.preventDefault();
+        const rect = container.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left - rect.width / 2;
+        const mouseY = e.clientY - rect.top - rect.height / 2;
+
+        const oldZoom = svgMapZoom;
         const delta = e.deltaY > 0 ? -0.1 : 0.1;
-        svgMapZoom = Math.max(0.1, Math.min(5, svgMapZoom + delta));
+        svgMapZoom = Math.max(0.1, Math.min(10, svgMapZoom + delta));
+
+        // Ajuster le pan pour zoomer vers le curseur
+        const zoomRatio = svgMapZoom / oldZoom;
+        svgMapPanX = mouseX - (mouseX - svgMapPanX) * zoomRatio;
+        svgMapPanY = mouseY - (mouseY - svgMapPanY) * zoomRatio;
+
         updateSvgMapTransform();
         document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
       }, { passive: false });
@@ -3989,7 +4000,7 @@
             e.touches[1].clientX - e.touches[0].clientX,
             e.touches[1].clientY - e.touches[0].clientY
           );
-          const newZoom = Math.max(0.1, Math.min(5, touchStartZoom * (currentDistance / touchStartDistance)));
+          const newZoom = Math.max(0.1, Math.min(10, touchStartZoom * (currentDistance / touchStartDistance)));
           const zoomRatio = newZoom / touchStartZoom;
 
           // Ajuster le pan pour zoomer vers le centre du pinch
@@ -4018,7 +4029,7 @@
     }
 
     function svgMapZoomIn() {
-      svgMapZoom = Math.min(5, svgMapZoom + 0.1);
+      svgMapZoom = Math.min(10, svgMapZoom + 0.1);
       updateSvgMapTransform();
       document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
     }
