@@ -3104,9 +3104,12 @@
       const markerNumber = prompt(`Numéro du marqueur à associer (disponibles: ${availableNumbers}):`);
       if (markerNumber === null) return;
 
-      console.log('Numéro saisi:', markerNumber, 'parsé:', parseInt(markerNumber));
+      // Extraire le numéro même si l'utilisateur tape "marqueur_1" ou juste "1"
+      const cleanedNumber = markerNumber.replace(/\D/g, ''); // Garde uniquement les chiffres
+      const parsedNumber = parseInt(cleanedNumber);
+      console.log('Numéro saisi:', markerNumber, 'nettoyé:', cleanedNumber, 'parsé:', parsedNumber);
 
-      const marker = markers.find(m => m.number === parseInt(markerNumber));
+      const marker = markers.find(m => m.number === parsedNumber);
       if (!marker) {
         showToast(`Marqueur ${markerNumber} non trouvé (disponibles: ${availableNumbers})`, 'error');
         return;
