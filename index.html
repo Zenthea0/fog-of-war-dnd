@@ -835,9 +835,14 @@
     }
 
     .svgmap-empty {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
       text-align: center;
       padding: 3rem;
       color: var(--text-secondary);
+      z-index: 10;
     }
     .svgmap-empty-icon { font-size: 4rem; margin-bottom: 1rem; }
 
@@ -1238,13 +1243,13 @@
       <div class="svgmap-wrapper" id="svgmap-wrapper">
         <div class="svgmap-content" id="svgmap-content">
           <!-- SVG loaded here -->
-          <div class="svgmap-empty" id="svgmap-empty">
-            <div class="svgmap-empty-icon">🗺️</div>
-            <p>Aucune carte importée</p>
-            <p style="font-size: 0.9rem; color: var(--text-muted);">Importez un fichier SVG créé avec Inkscape</p>
-            <button class="btn btn-primary" onclick="document.getElementById('svg-upload-input').click()" style="margin-top: 1rem;">📤 Importer une carte</button>
-          </div>
         </div>
+      </div>
+      <div class="svgmap-empty" id="svgmap-empty">
+        <div class="svgmap-empty-icon">🗺️</div>
+        <p>Aucune carte importée</p>
+        <p style="font-size: 0.9rem; color: var(--text-muted);">Importez un fichier SVG créé avec Inkscape</p>
+        <button class="btn btn-primary" onclick="document.getElementById('svg-upload-input').click()" style="margin-top: 1rem;">📤 Importer une carte</button>
       </div>
       <div class="svgmap-zoom-controls">
         <button class="btn btn-icon" onclick="svgMapZoomIn()">➕</button>
@@ -3529,6 +3534,7 @@
           currentSvgMap = maps[0];
           await displaySvgMap(currentSvgMap.svg_path);
         } else {
+          document.getElementById('svgmap-wrapper').style.display = 'none';
           document.getElementById('svgmap-empty').style.display = 'block';
           document.getElementById('level-buttons').innerHTML = '';
         }
@@ -3552,6 +3558,7 @@
         const container = document.getElementById('svgmap-content');
         container.innerHTML = svgText;
         document.getElementById('svgmap-empty').style.display = 'none';
+        document.getElementById('svgmap-wrapper').style.display = 'block';
 
         const svg = container.querySelector('svg');
         if (svg) {
