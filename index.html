@@ -3862,7 +3862,7 @@
       popupNoteId = null;
     }
 
-    function openNoteFromPopup() {
+    async function openNoteFromPopup() {
       if (popupNoteId) {
         closeMarkerPopup();
 
@@ -3874,18 +3874,18 @@
         document.getElementById('player-view').style.display = 'none';
         document.getElementById('svgmap-view').style.display = 'none';
 
-        // Afficher la vue notes
+        // Afficher la vue notes avec le détail directement (pas le dashboard)
         document.getElementById('notes-view').style.display = 'flex';
+        document.getElementById('notes-dashboard').style.display = 'none';
+        document.getElementById('note-detail').style.display = 'flex';
 
         // Mettre à jour les liens actifs
         document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
         const activeLink = document.getElementById('nav-link-notes');
         if (activeLink) activeLink.classList.add('active');
 
-        // Charger les notes puis ouvrir directement le détail
-        loadNotes().then(() => {
-          openNoteDetail(popupNoteId);
-        });
+        // Ouvrir directement le détail de la note
+        await openNoteDetail(popupNoteId);
       }
     }
 
