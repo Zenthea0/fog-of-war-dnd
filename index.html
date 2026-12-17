@@ -3540,7 +3540,14 @@
     async function displaySvgMap(svgUrl) {
       try {
         const response = await fetch(svgUrl);
+        if (!response.ok) {
+          throw new Error(`Fetch échoué (${response.status}): ${svgUrl}`);
+        }
         const svgText = await response.text();
+
+        if (!svgText.includes('<svg')) {
+          throw new Error('Le fichier ne contient pas de SVG valide');
+        }
 
         const container = document.getElementById('svgmap-content');
         container.innerHTML = svgText;
@@ -3561,7 +3568,7 @@
         }
       } catch (err) {
         console.error('Error displaying SVG:', err);
-        showToast('Erreur lors du chargement de la carte', 'error');
+        showToast('Chargement SVG: ' + (err.message || err), 'error');
       }
     }
 
@@ -3726,7 +3733,7 @@
           is_active: true
         }).select().single();
 
-        if (mapError) throw mapError;
+        if (mapError) throw new Error('Base de données: ' + mapError.message);
 
         currentSvgMap = mapData;
         await displaySvgMap(publicUrl);
@@ -3734,7 +3741,7 @@
         showToast('Carte importée avec succès', 'success');
       } catch (err) {
         console.error('Error uploading SVG:', err);
-        showToast('Erreur lors de l\'import', 'error');
+        showToast('Erreur: ' + (err.message || err), 'error');
       }
 
       event.target.value = '';
