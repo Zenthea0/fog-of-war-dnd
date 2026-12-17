@@ -821,6 +821,8 @@
     .svgmap-wrapper:active { cursor: grabbing; }
     .svgmap-content {
       display: inline-block;
+      background: #1a1a2e;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
     }
     .svgmap-content svg {
       max-width: none;
@@ -3701,6 +3703,50 @@
       });
     }
 
+    async function syncSvgMarkers() {
+      // Récupérer tous les marqueurs du SVG
+      const svg = document.querySelector('#svgmap-content svg');
+      if (!svg) return;
+
+      const svgMarkerElements = svg.querySelectorAll('[id^="marqueur_"]');
+      const svgMarkerNumbers = new Set();
+
+      svgMarkerElements.forEach(el => {
+        const num = parseInt(el.id.replace('marqueur_', ''));
+        if (!isNaN(num)) svgMarkerNumbers.add(num);
+      });
+
+      console.log('Marqueurs trouvés dans le SVG:', Array.from(svgMarkerNumbers));
+
+      // Récupérer les marqueurs existants en base
+      const { data: existingMarkers } = await db.from('markers').select('*');
+      const existingNumbers = new Set((existingMarkers || []).map(m => m.number));
+
+      // Créer les nouveaux marqueurs (ceux dans le SVG mais pas en base)
+      const newMarkerNumbers = [...svgMarkerNumbers].filter(n => !existingNumbers.has(n));
+
+      if (newMarkerNumbers.length > 0) {
+        const newMarkers = newMarkerNumbers.map(num => ({
+          number: num,
+          x: 0, // Position par défaut
+          y: 0
+        }));
+
+        const { error } = await db.from('markers').insert(newMarkers);
+        if (error) {
+          console.error('Erreur création marqueurs:', error);
+        } else {
+          console.log('Nouveaux marqueurs créés:', newMarkerNumbers);
+        }
+      }
+
+      // Recharger la liste des marqueurs
+      const { data: updatedMarkers } = await db.from('markers').select('*');
+      markers = updatedMarkers || [];
+
+      showToast(`${svgMarkerNumbers.size} marqueur(s) synchronisé(s)`, 'success');
+    }
+
     async function showMarkerPopup(markerNumber, event) {
       // Chercher la note associée à ce numéro de marqueur
       const marker = markers.find(m => m.number === markerNumber);
@@ -3795,6 +3841,9 @@
 
         currentSvgMap = mapData;
         await displaySvgMap(publicUrl);
+
+        // Synchroniser les marqueurs du SVG avec la base de données
+        await syncSvgMarkers();
 
         showToast('Carte importée avec succès', 'success');
       } catch (err) {
