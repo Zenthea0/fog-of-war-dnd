@@ -2913,7 +2913,7 @@
       const note = notes.find(n => n.id === noteId);
 
       if (note?.marker_id) {
-        const marker = markers.find(m => m.id === note.marker_id);
+        const marker = markers.find(m => m.number === note.marker_id);
         if (marker) {
           container.innerHTML = `
             <div class="link-item">
@@ -3115,21 +3115,21 @@
         return;
       }
 
-      associateMarker(marker.id);
+      associateMarker(marker.number);
     }
 
-    async function associateMarker(markerId) {
+    async function associateMarker(markerNumber) {
       if (!currentNoteId) return;
 
       showLoading();
       try {
         const { error } = await db.from('notes')
-          .update({ marker_id: markerId })
+          .update({ marker_id: markerNumber })
           .eq('id', currentNoteId);
         if (error) throw error;
 
         const idx = notes.findIndex(n => n.id === currentNoteId);
-        if (idx !== -1) notes[idx].marker_id = markerId;
+        if (idx !== -1) notes[idx].marker_id = markerNumber;
 
         await loadNoteMarker(currentNoteId);
         showToast('Marqueur associé', 'success');
@@ -3754,10 +3754,10 @@
 
       // Supprimer les anciens marqueurs qui ne sont plus dans le SVG (sauf ceux liés à des notes)
       const { data: notesWithMarkers } = await db.from('notes').select('marker_id').not('marker_id', 'is', null);
-      const markerIdsWithNotes = new Set((notesWithMarkers || []).map(n => n.marker_id));
+      const markerNumbersWithNotes = new Set((notesWithMarkers || []).map(n => n.marker_id));
 
       const markersToDelete = (existingMarkers || [])
-        .filter(m => !svgMarkerNumbers.has(m.number) && !markerIdsWithNotes.has(m.id));
+        .filter(m => !svgMarkerNumbers.has(m.number) && !markerNumbersWithNotes.has(m.number));
 
       if (markersToDelete.length > 0) {
         await db.from('markers').delete().in('id', markersToDelete.map(m => m.id));
@@ -3799,8 +3799,8 @@
         return;
       }
 
-      // Chercher la note liée à ce marqueur
-      const note = notes.find(n => n.marker_id === marker.id);
+      // Chercher la note liée à ce marqueur (marker_id = numéro du marqueur)
+      const note = notes.find(n => n.marker_id === markerNumber);
       if (!note) {
         showToast(`Aucune note liée au marqueur ${markerNumber}`, 'info');
         return;
