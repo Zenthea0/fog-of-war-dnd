@@ -3563,20 +3563,36 @@
         const svg = container.querySelector('svg');
         if (svg) {
           // S'assurer que le SVG a des dimensions
-          if (!svg.getAttribute('width') && !svg.getAttribute('height')) {
-            const viewBox = svg.getAttribute('viewBox');
+          let width = svg.getAttribute('width');
+          let height = svg.getAttribute('height');
+          const viewBox = svg.getAttribute('viewBox');
+
+          console.log('SVG original - width:', width, 'height:', height, 'viewBox:', viewBox);
+
+          if (!width && !height) {
             if (viewBox) {
-              const parts = viewBox.split(/\s+/);
+              const parts = viewBox.split(/[\s,]+/);
               if (parts.length >= 4) {
-                svg.setAttribute('width', parts[2]);
-                svg.setAttribute('height', parts[3]);
+                width = parts[2];
+                height = parts[3];
+                svg.setAttribute('width', width);
+                svg.setAttribute('height', height);
               }
             } else {
-              // Dimensions par défaut si rien n'est défini
-              svg.setAttribute('width', '800');
-              svg.setAttribute('height', '600');
+              width = '800';
+              height = '600';
+              svg.setAttribute('width', width);
+              svg.setAttribute('height', height);
             }
           }
+
+          // Forcer le SVG à être visible
+          svg.style.display = 'block';
+          svg.style.maxWidth = 'none';
+          svg.style.overflow = 'visible';
+
+          console.log('SVG final - width:', svg.getAttribute('width'), 'height:', svg.getAttribute('height'));
+          console.log('SVG boundingRect:', svg.getBoundingClientRect());
 
           // Extraire les niveaux (groupes avec _niveau dans l'ID)
           detectLevels(svg);
@@ -3587,7 +3603,14 @@
 
           // Configurer le pan/zoom
           setupSvgMapEvents();
-          svgMapResetZoom();
+
+          // Attendre que le navigateur ait calculé les dimensions
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              svgMapResetZoom();
+              console.log('After resetZoom - wrapper style:', document.getElementById('svgmap-wrapper').style.cssText);
+            });
+          });
 
           showToast(`Carte chargée (${svg.getAttribute('width')}x${svg.getAttribute('height')})`, 'success');
         } else {
@@ -3740,8 +3763,13 @@
 
       showLoading();
       try {
+        // Nom fixe pour écraser l'ancienne version
+        const fileName = 'world-map.svg';
+
+        // Supprimer l'ancien fichier s'il existe
+        await db.storage.from('maps').remove([fileName]);
+
         // Upload vers Supabase Storage (bucket maps)
-        const fileName = `svg-map-${Date.now()}.svg`;
         const { data: uploadData, error: uploadError } = await db.storage
           .from('maps')
           .upload(fileName, file, { contentType: 'image/svg+xml' });
@@ -3881,15 +3909,31 @@
     function svgMapResetZoom() {
       const container = document.getElementById('svgmap-container');
       const svg = document.querySelector('#svgmap-content svg');
-      if (!svg) return;
+      if (!svg) {
+        console.log('resetZoom: no SVG found');
+        return;
+      }
 
       const containerRect = container.getBoundingClientRect();
       const svgRect = svg.getBoundingClientRect();
 
+      console.log('resetZoom - container:', containerRect.width, 'x', containerRect.height);
+      console.log('resetZoom - svg:', svgRect.width, 'x', svgRect.height);
+
+      // Si les dimensions sont nulles, utiliser les attributs du SVG
+      let svgWidth = svgRect.width || parseFloat(svg.getAttribute('width')) || 800;
+      let svgHeight = svgRect.height || parseFloat(svg.getAttribute('height')) || 600;
+
       // Calculer le zoom pour que le SVG tienne dans le conteneur
-      const scaleX = containerRect.width / (svgRect.width / svgMapZoom);
-      const scaleY = containerRect.height / (svgRect.height / svgMapZoom);
-      svgMapZoom = Math.min(scaleX, scaleY) * 0.9;
+      if (containerRect.width > 0 && containerRect.height > 0) {
+        const scaleX = containerRect.width / svgWidth;
+        const scaleY = containerRect.height / svgHeight;
+        svgMapZoom = Math.min(scaleX, scaleY) * 0.9;
+      } else {
+        svgMapZoom = 1;
+      }
+
+      console.log('resetZoom - zoom:', svgMapZoom);
 
       svgMapPanX = 0;
       svgMapPanY = 0;
