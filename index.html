@@ -3756,7 +3756,9 @@
 
       if (newMarkerNumbers.length > 0) {
         const newMarkers = newMarkerNumbers.map(num => ({
-          number: num
+          number: num,
+          x_percent: 50,
+          y_percent: 50
         }));
 
         const { error: insertError } = await db.from('markers').insert(newMarkers);
