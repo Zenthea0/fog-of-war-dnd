@@ -688,6 +688,65 @@
       text-decoration: underline;
     }
 
+    /* Barre d'outils éditeur */
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.4rem 0.5rem;
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-bottom: none;
+      border-radius: 4px 4px 0 0;
+    }
+    .toolbar-btn {
+      padding: 0.35rem 0.6rem;
+      font-size: 0.9rem;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 3px;
+      transition: all 0.15s;
+      font-family: var(--font-body);
+    }
+    .toolbar-btn:hover {
+      background: var(--bg-lighter);
+      color: var(--text-primary);
+      border-color: var(--border-color);
+    }
+    .toolbar-btn:active {
+      background: var(--accent-gold-dark);
+      color: var(--text-primary);
+    }
+    .toolbar-separator {
+      width: 1px;
+      height: 1.2rem;
+      background: var(--border-color);
+      margin: 0 0.3rem;
+    }
+
+    /* Texte enrichi dans la vue détail */
+    .note-detail-text strong { color: var(--accent-gold-light); }
+    .note-detail-text em { font-style: italic; color: var(--text-secondary); }
+    .note-detail-text h4 {
+      font-family: var(--font-display);
+      color: var(--accent-gold);
+      margin: 1rem 0 0.5rem 0;
+      font-size: 1.1em;
+    }
+    .note-detail-text ul {
+      margin: 0.5rem 0;
+      padding-left: 1.5rem;
+    }
+    .note-detail-text li {
+      margin: 0.3rem 0;
+      position: relative;
+    }
+    .note-detail-text li::marker {
+      color: var(--accent-gold);
+    }
+
     /* Tablette paysage (800px - 1200px) */
     @media (min-width: 800px) and (max-width: 1200px) {
       body { font-size: 18px; }
@@ -1022,8 +1081,15 @@
         </div>
         <div class="form-group">
           <label>Contenu <span style="font-size: 0.8rem; color: var(--text-muted);">— Tapez @ pour mentionner une note</span></label>
+          <div class="editor-toolbar">
+            <button type="button" class="toolbar-btn" onclick="formatText('bold')" title="Gras (Ctrl+B)"><strong>G</strong></button>
+            <button type="button" class="toolbar-btn" onclick="formatText('italic')" title="Italique (Ctrl+I)"><em>I</em></button>
+            <span class="toolbar-separator"></span>
+            <button type="button" class="toolbar-btn" onclick="formatText('ul')" title="Liste à puces">• Liste</button>
+            <button type="button" class="toolbar-btn" onclick="formatText('heading')" title="Titre">H</button>
+          </div>
           <div class="mention-container">
-            <textarea id="note-content-input" rows="10" style="width: 100%; font-family: var(--font-body); font-size: 1rem; padding: 0.6rem; border: 1px solid var(--border-color); background: var(--bg-dark); color: var(--text-primary); resize: vertical;"></textarea>
+            <textarea id="note-content-input" rows="12" style="width: 100%; font-family: var(--font-body); font-size: 1rem; padding: 0.6rem; border: 1px solid var(--border-color); border-top: none; background: var(--bg-dark); color: var(--text-primary); resize: vertical;"></textarea>
             <div class="mention-dropdown" id="mention-dropdown"></div>
           </div>
         </div>
@@ -3093,12 +3159,17 @@
       }
     }
 
-    // Afficher le contenu avec les mentions cliquables
+    // Afficher le contenu avec les mentions cliquables et formatage
     function renderContentWithMentions(content) {
       if (!content) return '';
 
-      // Convertir @[Titre] en liens cliquables
-      const rendered = content.replace(/@\[([^\]]+)\]/g, (match, title) => {
+      let rendered = content;
+
+      // Échapper le HTML pour la sécurité
+      rendered = rendered.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+      // Convertir @[Titre] en liens cliquables (avant autres formatages)
+      rendered = rendered.replace(/@\[([^\]]+)\]/g, (match, title) => {
         const note = notes.find(n => n.title.toLowerCase() === title.toLowerCase());
         if (note) {
           return `<span class="note-mention" onclick="openNoteDetail('${note.id}')">${title}</span>`;
@@ -3106,9 +3177,134 @@
         return `<span class="note-mention" style="opacity: 0.6;" title="Note non trouvée">${title}</span>`;
       });
 
-      // Convertir les sauts de ligne en <br>
-      return rendered.replace(/\n/g, '<br>');
+      // Convertir le formatage Markdown-like
+      // Titres: ### Titre
+      rendered = rendered.replace(/^### (.+)$/gm, '<h4>$1</h4>');
+
+      // Gras: **texte**
+      rendered = rendered.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+      // Italique: *texte*
+      rendered = rendered.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+      // Listes à puces: lignes commençant par - ou •
+      const lines = rendered.split('\n');
+      let inList = false;
+      let result = [];
+
+      for (let line of lines) {
+        const isBullet = /^[\-•]\s+(.+)$/.test(line);
+
+        if (isBullet && !inList) {
+          inList = true;
+          result.push('<ul>');
+        } else if (!isBullet && inList) {
+          inList = false;
+          result.push('</ul>');
+        }
+
+        if (isBullet) {
+          const text = line.replace(/^[\-•]\s+/, '');
+          result.push(`<li>${text}</li>`);
+        } else {
+          result.push(line);
+        }
+      }
+
+      if (inList) result.push('</ul>');
+      rendered = result.join('\n');
+
+      // Convertir les sauts de ligne restants en <br> (sauf dans les listes)
+      rendered = rendered.replace(/\n(?!<\/?[uo]l|<\/?li)/g, '<br>');
+      // Nettoyer les <br> superflus autour des listes
+      rendered = rendered.replace(/<br>\s*(<\/?ul>)/g, '$1');
+      rendered = rendered.replace(/(<\/?ul>)\s*<br>/g, '$1');
+
+      return rendered;
     }
+
+    // ========== FORMATAGE TEXTE ENRICHI ==========
+    function formatText(type) {
+      const textarea = document.getElementById('note-content-input');
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const text = textarea.value;
+      const selectedText = text.substring(start, end);
+
+      let before = text.substring(0, start);
+      let after = text.substring(end);
+      let insertion = '';
+      let cursorOffset = 0;
+
+      switch(type) {
+        case 'bold':
+          if (selectedText) {
+            insertion = `**${selectedText}**`;
+          } else {
+            insertion = '**texte**';
+            cursorOffset = -2; // Placer curseur avant **
+          }
+          break;
+
+        case 'italic':
+          if (selectedText) {
+            insertion = `*${selectedText}*`;
+          } else {
+            insertion = '*texte*';
+            cursorOffset = -1;
+          }
+          break;
+
+        case 'ul':
+          // Ajouter un retour à la ligne si pas au début d'une ligne
+          if (start > 0 && text[start - 1] !== '\n') {
+            before += '\n';
+          }
+          if (selectedText) {
+            // Transformer chaque ligne en item de liste
+            insertion = selectedText.split('\n').map(line => `- ${line}`).join('\n');
+          } else {
+            insertion = '- ';
+          }
+          break;
+
+        case 'heading':
+          // Ajouter un retour à la ligne si pas au début d'une ligne
+          if (start > 0 && text[start - 1] !== '\n') {
+            before += '\n';
+          }
+          if (selectedText) {
+            insertion = `### ${selectedText}`;
+          } else {
+            insertion = '### Titre';
+            cursorOffset = 0;
+          }
+          break;
+      }
+
+      textarea.value = before + insertion + after;
+
+      // Repositionner le curseur
+      const newPos = before.length + insertion.length + cursorOffset;
+      textarea.setSelectionRange(newPos, newPos);
+      textarea.focus();
+    }
+
+    // Raccourcis clavier pour le formatage
+    document.addEventListener('keydown', (e) => {
+      const textarea = document.getElementById('note-content-input');
+      if (document.activeElement !== textarea) return;
+
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === 'b') {
+          e.preventDefault();
+          formatText('bold');
+        } else if (e.key === 'i') {
+          e.preventDefault();
+          formatText('italic');
+        }
+      }
+    });
   </script>
 </body>
 </html>
