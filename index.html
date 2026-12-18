@@ -534,6 +534,44 @@
       color: var(--text-muted);
       margin-top: 0.5rem;
     }
+    .quest-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 500;
+    }
+    .quest-status-badge.completed {
+      background: rgba(76, 175, 80, 0.2);
+      color: #4CAF50;
+    }
+    .quest-status-badge.in-progress {
+      background: rgba(255, 193, 7, 0.2);
+      color: #FFC107;
+    }
+    .quest-toggle-btn {
+      padding: 0.4rem 0.8rem;
+      font-size: 0.85rem;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid;
+    }
+    .quest-toggle-btn.completed {
+      background: rgba(76, 175, 80, 0.2);
+      border-color: #4CAF50;
+      color: #4CAF50;
+    }
+    .quest-toggle-btn.in-progress {
+      background: rgba(255, 193, 7, 0.2);
+      border-color: #FFC107;
+      color: #FFC107;
+    }
+    .quest-toggle-btn:hover {
+      filter: brightness(1.2);
+    }
 
     /* Note Detail View */
     .note-detail {
@@ -1204,6 +1242,7 @@
         <div class="note-detail-content">
           <div class="note-detail-title-section">
             <span class="note-category-badge" id="detail-category-badge"></span>
+            <span id="detail-quest-status"></span>
             <h2 id="detail-title"></h2>
           </div>
           <div class="note-detail-meta" id="detail-meta"></div>
@@ -2824,11 +2863,16 @@
         const categoryName = category?.name || 'Autre';
         const preview = renderPreviewWithMentions(note.content, 100);
         const updatedDate = new Date(note.updated_at).toLocaleDateString('fr-FR');
+        const isQuest = categoryName.toLowerCase().includes('quête') || categoryName.toLowerCase().includes('quete');
+        const questBadge = isQuest
+          ? `<span class="quest-status-badge ${note.is_completed ? 'completed' : 'in-progress'}">${note.is_completed ? '✓ Terminée' : '⏳ En cours'}</span>`
+          : '';
 
         return `
           <div class="note-card" onclick="openNoteDetail('${note.id}')">
             <div class="note-card-header">
               <span class="note-category-badge ${getCategoryClass(categoryName)}">${categoryName}</span>
+              ${questBadge}
             </div>
             <div class="note-card-title">${note.title}</div>
             <div class="note-card-preview">${preview}</div>
@@ -2849,6 +2893,7 @@
 
       const category = noteCategories.find(c => c.id === note.category_id);
       const categoryName = category?.name || 'Autre';
+      const isQuest = categoryName.toLowerCase().includes('quête') || categoryName.toLowerCase().includes('quete');
 
       document.getElementById('detail-category-badge').textContent = categoryName;
       document.getElementById('detail-category-badge').className = `note-category-badge ${getCategoryClass(categoryName)}`;
@@ -2856,11 +2901,55 @@
       document.getElementById('detail-meta').textContent = `Créée le ${new Date(note.created_at).toLocaleDateString('fr-FR')} · Modifiée le ${new Date(note.updated_at).toLocaleDateString('fr-FR')}`;
       document.getElementById('detail-content').innerHTML = renderContentWithMentions(note.content);
 
+      // Quest status button (only for quests)
+      const questStatusContainer = document.getElementById('detail-quest-status');
+      if (isQuest) {
+        questStatusContainer.innerHTML = `
+          <button class="quest-toggle-btn ${note.is_completed ? 'completed' : 'in-progress'}"
+                  onclick="toggleQuestCompletion('${note.id}')">
+            ${note.is_completed ? '✓ Terminée' : '⏳ En cours'}
+          </button>
+        `;
+      } else {
+        questStatusContainer.innerHTML = '';
+      }
+
       await loadNoteLinks(noteId);
       await loadNoteMarker(noteId);
 
       document.getElementById('notes-dashboard').style.display = 'none';
       document.getElementById('note-detail').style.display = 'flex';
+    }
+
+    async function toggleQuestCompletion(noteId) {
+      const note = notes.find(n => n.id === noteId);
+      if (!note) return;
+
+      const newStatus = !note.is_completed;
+
+      try {
+        const { error } = await db.from('notes')
+          .update({ is_completed: newStatus })
+          .eq('id', noteId);
+
+        if (error) throw error;
+
+        // Update local state
+        note.is_completed = newStatus;
+
+        // Update the button
+        const btn = document.querySelector('.quest-toggle-btn');
+        if (btn) {
+          btn.className = `quest-toggle-btn ${newStatus ? 'completed' : 'in-progress'}`;
+          btn.innerHTML = newStatus ? '✓ Terminée' : '⏳ En cours';
+        }
+
+        // Refresh notes grid if visible
+        renderNotesGrid();
+      } catch (err) {
+        console.error('Erreur changement statut quête:', err);
+        alert('Erreur lors du changement de statut');
+      }
     }
 
     async function loadNoteLinks(noteId) {
