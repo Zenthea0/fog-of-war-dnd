@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
   <style>
     :root {
       --bg-darkest: #0a0a0c;
@@ -951,6 +952,154 @@
       text-align: right;
     }
 
+    /* Graph View */
+    .graph-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-darkest);
+      overflow: hidden;
+      height: 100vh;
+      height: 100dvh;
+    }
+    .graph-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      background: var(--bg-medium);
+      border-bottom: 1px solid var(--border-color);
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .graph-header h1 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 0;
+      font-size: 1.3rem;
+      color: var(--accent-gold);
+    }
+    .graph-header-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .graph-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    .graph-container svg {
+      width: 100%;
+      height: 100%;
+    }
+    .graph-node {
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .graph-node:hover {
+      filter: brightness(1.3);
+    }
+    .graph-node-icon {
+      font-size: 14px;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .graph-link {
+      stroke: var(--border-color);
+      stroke-opacity: 0.6;
+      fill: none;
+    }
+    .graph-link.highlighted {
+      stroke: var(--accent-gold);
+      stroke-opacity: 1;
+      stroke-width: 2px;
+    }
+    .graph-node.dimmed {
+      opacity: 0.2;
+    }
+    .graph-link.dimmed {
+      stroke-opacity: 0.1;
+    }
+    .graph-popup {
+      position: absolute;
+      background: var(--bg-medium);
+      border: 1px solid var(--accent-gold-dark);
+      border-radius: 8px;
+      box-shadow: 0 4px 20px var(--shadow-dark);
+      max-width: 280px;
+      z-index: 100;
+      display: none;
+    }
+    .graph-popup-header {
+      padding: 0.5rem 0.75rem;
+      background: var(--bg-light);
+      border-bottom: 1px solid var(--border-color);
+      border-radius: 8px 8px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .graph-popup-title {
+      font-weight: 600;
+      color: var(--accent-gold);
+      flex: 1;
+    }
+    .graph-popup-content {
+      padding: 0.75rem;
+      font-size: 0.9rem;
+      max-height: 120px;
+      overflow-y: auto;
+      color: var(--text-secondary);
+    }
+    .graph-popup-footer {
+      padding: 0.5rem 0.75rem;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .graph-legend {
+      position: absolute;
+      bottom: 1rem;
+      left: 1rem;
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.75rem;
+    }
+    .graph-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      margin: 0.2rem 0;
+      color: var(--text-secondary);
+    }
+    .mode-toggle {
+      display: flex;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .mode-toggle button {
+      padding: 0.4rem 0.8rem;
+      font-size: 0.8rem;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .mode-toggle button:first-child { border-right: none; border-radius: 4px 0 0 4px; }
+    .mode-toggle button:last-child { border-radius: 0 4px 4px 0; }
+    .mode-toggle button.active {
+      background: var(--accent-gold-dark);
+      border-color: var(--accent-gold);
+      color: var(--text-primary);
+    }
+
     /* Tablette paysage (800px - 1200px) */
     @media (min-width: 800px) and (max-width: 1200px) {
       body { font-size: 18px; }
@@ -1071,6 +1220,10 @@
       <a class="nav-link" id="nav-link-notes" onclick="navigateTo('notes')">
         <span class="icon">📜</span>
         Notes
+      </a>
+      <a class="nav-link" id="nav-link-graph" onclick="navigateTo('graph')">
+        <span class="icon">🕸️</span>
+        Graphe des liens
       </a>
       <a class="nav-link disabled" id="nav-link-characters">
         <span class="icon">👤</span>
@@ -1313,6 +1466,40 @@
       <div class="marker-popup-content" id="popup-content"></div>
       <div class="marker-popup-footer">
         <button class="btn btn-sm btn-primary" onclick="openNoteFromPopup()">Ouvrir la note</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graph View -->
+  <div id="graph-view" class="graph-view" style="display: none;">
+    <div class="graph-header">
+      <h1>🕸️ Graphe des liens</h1>
+      <div class="graph-header-controls">
+        <div class="mode-toggle">
+          <button id="mode-all" class="active" onclick="setGraphMode('all')">Tout</button>
+          <button id="mode-focus" onclick="setGraphMode('focus')">Focus</button>
+        </div>
+        <button class="btn btn-sm" onclick="resetGraphZoom()">↺ Recentrer</button>
+      </div>
+    </div>
+    <div class="graph-container" id="graph-container">
+      <svg id="graph-svg"></svg>
+
+      <!-- Legend -->
+      <div class="graph-legend" id="graph-legend"></div>
+
+      <!-- Popup -->
+      <div class="graph-popup" id="graph-popup">
+        <div class="graph-popup-header">
+          <span class="note-category-badge" id="graph-popup-category"></span>
+          <span class="graph-popup-title" id="graph-popup-title"></span>
+          <button class="btn btn-sm" onclick="closeGraphPopup()">✕</button>
+        </div>
+        <div class="graph-popup-content" id="graph-popup-content"></div>
+        <div class="graph-popup-footer">
+          <span id="graph-popup-quest-status"></span>
+          <button class="btn btn-sm btn-primary" onclick="openNoteFromGraph()">Ouvrir la note</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1665,6 +1852,7 @@
       document.getElementById('player-view').style.display = 'none';
       document.getElementById('notes-view').style.display = 'none';
       document.getElementById('svgmap-view').style.display = 'none';
+      document.getElementById('graph-view').style.display = 'none';
 
       // Mettre à jour les liens actifs
       document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
@@ -1689,6 +1877,9 @@
         document.getElementById('notes-dashboard').style.display = 'block';
         document.getElementById('note-detail').style.display = 'none';
         loadNotes();
+      } else if (page === 'graph') {
+        document.getElementById('graph-view').style.display = 'flex';
+        initGraph();
       }
     }
 
@@ -4284,6 +4475,321 @@
       svgMapPanY = 0;
       updateSvgMapTransform();
       document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+    }
+
+    // ==================== GRAPH VIEW ====================
+    let graphSimulation = null;
+    let graphSvg = null;
+    let graphG = null;
+    let graphZoom = null;
+    let graphMode = 'all'; // 'all' or 'focus'
+    let graphSelectedNode = null;
+    let graphPopupNoteId = null;
+
+    const categoryIcons = {
+      'pnj': '👤',
+      'lieu': '📍',
+      'quête': '⚔️',
+      'quete': '⚔️',
+      'objet': '🎒',
+      'énigme': '❓',
+      'enigme': '❓',
+      'autre': '📄'
+    };
+
+    const categoryColors = {
+      'pnj': '#4a90d9',
+      'lieu': '#5cb85c',
+      'quête': '#d9534f',
+      'quete': '#d9534f',
+      'objet': '#f0ad4e',
+      'énigme': '#9b59b6',
+      'enigme': '#9b59b6',
+      'autre': '#777'
+    };
+
+    function getCategoryIcon(categoryName) {
+      const key = categoryName?.toLowerCase() || 'autre';
+      return categoryIcons[key] || '📄';
+    }
+
+    function getCategoryColor(categoryName) {
+      const key = categoryName?.toLowerCase() || 'autre';
+      return categoryColors[key] || '#777';
+    }
+
+    async function initGraph() {
+      // S'assurer que les notes et liens sont chargés
+      if (notes.length === 0) await loadNotes();
+
+      // Charger les liens
+      const { data: links } = await db.from('note_links').select('*');
+      const noteLinks = links || [];
+
+      // Construire les données du graphe
+      const graphNodes = notes.map(note => {
+        const category = noteCategories.find(c => c.id === note.category_id);
+        const categoryName = category?.name || 'Autre';
+        // Compter les liens
+        const linkCount = noteLinks.filter(l =>
+          l.source_note_id === note.id || l.target_note_id === note.id
+        ).length;
+
+        return {
+          id: note.id,
+          title: note.title,
+          content: note.content,
+          category: categoryName,
+          is_completed: note.is_completed,
+          linkCount: linkCount
+        };
+      });
+
+      const graphEdges = noteLinks.map(link => ({
+        source: link.source_note_id,
+        target: link.target_note_id
+      }));
+
+      // Nettoyer le SVG existant
+      const container = document.getElementById('graph-container');
+      const svg = d3.select('#graph-svg');
+      svg.selectAll('*').remove();
+
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      // Setup zoom
+      graphZoom = d3.zoom()
+        .scaleExtent([0.1, 4])
+        .on('zoom', (event) => {
+          graphG.attr('transform', event.transform);
+        });
+
+      svg.call(graphZoom);
+
+      // Groupe principal pour le zoom
+      graphG = svg.append('g');
+
+      // Créer les liens
+      const link = graphG.append('g')
+        .attr('class', 'links')
+        .selectAll('line')
+        .data(graphEdges)
+        .enter()
+        .append('line')
+        .attr('class', 'graph-link')
+        .attr('stroke-width', 1);
+
+      // Créer les nœuds
+      const nodeSize = (d) => Math.max(16, Math.min(40, 12 + d.linkCount * 4));
+
+      const node = graphG.append('g')
+        .attr('class', 'nodes')
+        .selectAll('g')
+        .data(graphNodes)
+        .enter()
+        .append('g')
+        .attr('class', 'graph-node')
+        .attr('data-id', d => d.id)
+        .call(d3.drag()
+          .on('start', dragstarted)
+          .on('drag', dragged)
+          .on('end', dragended))
+        .on('click', (event, d) => {
+          event.stopPropagation();
+          showGraphPopup(d, event);
+          if (graphMode === 'focus') {
+            highlightConnections(d.id);
+          }
+        });
+
+      // Cercle de fond
+      node.append('circle')
+        .attr('r', d => nodeSize(d))
+        .attr('fill', d => getCategoryColor(d.category))
+        .attr('stroke', '#fff')
+        .attr('stroke-width', 2);
+
+      // Icône
+      node.append('text')
+        .attr('class', 'graph-node-icon')
+        .attr('dy', '0.1em')
+        .attr('font-size', d => Math.max(12, nodeSize(d) * 0.7))
+        .text(d => getCategoryIcon(d.category));
+
+      // Simulation force-directed
+      graphSimulation = d3.forceSimulation(graphNodes)
+        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(100))
+        .force('charge', d3.forceManyBody().strength(-300))
+        .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 10))
+        .on('tick', () => {
+          link
+            .attr('x1', d => d.source.x)
+            .attr('y1', d => d.source.y)
+            .attr('x2', d => d.target.x)
+            .attr('y2', d => d.target.y);
+
+          node.attr('transform', d => `translate(${d.x},${d.y})`);
+        });
+
+      // Fermer la popup au clic sur le fond
+      svg.on('click', () => {
+        closeGraphPopup();
+        if (graphMode === 'focus') {
+          clearHighlight();
+        }
+      });
+
+      // Générer la légende
+      buildGraphLegend();
+
+      graphSvg = svg;
+    }
+
+    function buildGraphLegend() {
+      const legend = document.getElementById('graph-legend');
+      const usedCategories = [...new Set(notes.map(n => {
+        const cat = noteCategories.find(c => c.id === n.category_id);
+        return cat?.name || 'Autre';
+      }))];
+
+      legend.innerHTML = usedCategories.map(cat => `
+        <div class="graph-legend-item">
+          <span style="color: ${getCategoryColor(cat)}; font-size: 1rem;">${getCategoryIcon(cat)}</span>
+          <span>${cat}</span>
+        </div>
+      `).join('');
+    }
+
+    function dragstarted(event, d) {
+      if (!event.active) graphSimulation.alphaTarget(0.3).restart();
+      d.fx = d.x;
+      d.fy = d.y;
+    }
+
+    function dragged(event, d) {
+      d.fx = event.x;
+      d.fy = event.y;
+    }
+
+    function dragended(event, d) {
+      if (!event.active) graphSimulation.alphaTarget(0);
+      d.fx = null;
+      d.fy = null;
+    }
+
+    function showGraphPopup(nodeData, event) {
+      graphPopupNoteId = nodeData.id;
+
+      const preview = renderPreviewWithMentions(nodeData.content, 150) || 'Pas de contenu';
+      const isQuest = nodeData.category.toLowerCase().includes('quête') || nodeData.category.toLowerCase().includes('quete');
+
+      document.getElementById('graph-popup-category').textContent = nodeData.category;
+      document.getElementById('graph-popup-category').className = `note-category-badge ${getCategoryClass(nodeData.category)}`;
+      document.getElementById('graph-popup-title').textContent = nodeData.title;
+      document.getElementById('graph-popup-content').innerHTML = preview;
+
+      // Statut quête
+      const questStatus = document.getElementById('graph-popup-quest-status');
+      if (isQuest) {
+        questStatus.innerHTML = `<span class="quest-status-badge ${nodeData.is_completed ? 'completed' : 'in-progress'}">${nodeData.is_completed ? '✓ Terminée' : '⏳ En cours'}</span>`;
+      } else {
+        questStatus.innerHTML = '';
+      }
+
+      const popup = document.getElementById('graph-popup');
+      const container = document.getElementById('graph-container');
+      const rect = container.getBoundingClientRect();
+
+      let x = event.clientX - rect.left + 15;
+      let y = event.clientY - rect.top + 15;
+
+      // Éviter que le popup sorte de l'écran
+      if (x + 290 > rect.width) x = rect.width - 300;
+      if (y + 180 > rect.height) y = rect.height - 190;
+      if (x < 10) x = 10;
+      if (y < 10) y = 10;
+
+      popup.style.left = x + 'px';
+      popup.style.top = y + 'px';
+      popup.style.display = 'block';
+    }
+
+    function closeGraphPopup() {
+      document.getElementById('graph-popup').style.display = 'none';
+      graphPopupNoteId = null;
+    }
+
+    async function openNoteFromGraph() {
+      if (graphPopupNoteId) {
+        const noteIdToOpen = graphPopupNoteId;
+        closeGraphPopup();
+
+        currentPage = 'notes';
+
+        // Masquer toutes les vues
+        document.getElementById('app').classList.remove('active');
+        document.getElementById('player-view').style.display = 'none';
+        document.getElementById('svgmap-view').style.display = 'none';
+        document.getElementById('graph-view').style.display = 'none';
+
+        // Afficher la vue notes avec le détail
+        document.getElementById('notes-view').style.display = 'flex';
+        document.getElementById('notes-dashboard').style.display = 'none';
+        document.getElementById('note-detail').style.display = 'flex';
+
+        // Mettre à jour les liens actifs
+        document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+        const activeLink = document.getElementById('nav-link-notes');
+        if (activeLink) activeLink.classList.add('active');
+
+        await openNoteDetail(noteIdToOpen);
+      }
+    }
+
+    function setGraphMode(mode) {
+      graphMode = mode;
+      document.getElementById('mode-all').classList.toggle('active', mode === 'all');
+      document.getElementById('mode-focus').classList.toggle('active', mode === 'focus');
+
+      if (mode === 'all') {
+        clearHighlight();
+      }
+    }
+
+    function highlightConnections(nodeId) {
+      // Trouver tous les nœuds connectés
+      const connectedIds = new Set([nodeId]);
+
+      d3.selectAll('.graph-link').each(function(d) {
+        if (d.source.id === nodeId) connectedIds.add(d.target.id);
+        if (d.target.id === nodeId) connectedIds.add(d.source.id);
+      });
+
+      // Appliquer le dimming
+      d3.selectAll('.graph-node').classed('dimmed', d => !connectedIds.has(d.id));
+      d3.selectAll('.graph-link').classed('dimmed', d =>
+        d.source.id !== nodeId && d.target.id !== nodeId
+      );
+      d3.selectAll('.graph-link').classed('highlighted', d =>
+        d.source.id === nodeId || d.target.id === nodeId
+      );
+    }
+
+    function clearHighlight() {
+      d3.selectAll('.graph-node').classed('dimmed', false);
+      d3.selectAll('.graph-link').classed('dimmed', false);
+      d3.selectAll('.graph-link').classed('highlighted', false);
+    }
+
+    function resetGraphZoom() {
+      if (graphSvg && graphZoom) {
+        graphSvg.transition().duration(500).call(
+          graphZoom.transform,
+          d3.zoomIdentity
+        );
+      }
     }
   </script>
 </body>
