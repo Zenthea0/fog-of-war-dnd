@@ -4148,6 +4148,9 @@
       const svgWidth = svgViewBox.width || svgRect.width;
       const svgHeight = svgViewBox.height || svgRect.height;
 
+      // Obtenir le rectangle du SVG à l'écran pour les calculs relatifs
+      const svgScreenRect = svg.getBoundingClientRect();
+
       svgMarkerElements.forEach(el => {
         console.log('Élément marqueur trouvé:', el.id);
         // Extraire le numéro même si format "marqueur_01_niveau2"
@@ -4155,28 +4158,14 @@
         if (match) {
           const num = parseInt(match[1]);
           if (!isNaN(num)) {
-            // Récupérer la position du marqueur
-            const bbox = el.getBBox();
-            const ctm = el.getCTM();
-            let x = bbox.x + bbox.width / 2;
-            let y = bbox.y + bbox.height / 2;
+            // Méthode simple : getBoundingClientRect donne la position à l'écran
+            const elRect = el.getBoundingClientRect();
+            const centerX = elRect.left + elRect.width / 2;
+            const centerY = elRect.top + elRect.height / 2;
 
-            // Appliquer la transformation si elle existe
-            if (ctm) {
-              const point = svg.createSVGPoint();
-              point.x = x;
-              point.y = y;
-              const transformed = point.matrixTransform(ctm);
-              // Convertir en coordonnées relatives au viewBox
-              const svgCTM = svg.getCTM();
-              if (svgCTM) {
-                x = (transformed.x - svgCTM.e) / svgCTM.a;
-                y = (transformed.y - svgCTM.f) / svgCTM.d;
-              }
-            }
-
-            const x_percent = (x / svgWidth) * 100;
-            const y_percent = (y / svgHeight) * 100;
+            // Position relative au SVG (en %)
+            const x_percent = ((centerX - svgScreenRect.left) / svgScreenRect.width) * 100;
+            const y_percent = ((centerY - svgScreenRect.top) / svgScreenRect.height) * 100;
 
             console.log(`Marqueur ${num}: position (${x_percent.toFixed(1)}%, ${y_percent.toFixed(1)}%)`);
             svgMarkerData.set(num, { x_percent, y_percent });
