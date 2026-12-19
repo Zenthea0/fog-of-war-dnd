@@ -4197,7 +4197,7 @@
       const markerNumbersWithNotes = new Set((notesWithMarkers || []).map(n => n.marker_id));
 
       const markersToDelete = (existingMarkers || [])
-        .filter(m => !svgMarkerNumbers.has(m.number) && !markerNumbersWithNotes.has(m.number));
+        .filter(m => !svgMarkerData.has(m.number) && !markerNumbersWithNotes.has(m.number));
 
       if (markersToDelete.length > 0) {
         await db.from('markers').delete().in('id', markersToDelete.map(m => m.id));
