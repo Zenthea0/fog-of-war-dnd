@@ -4287,6 +4287,23 @@
 
       showLoading();
       try {
+        // Lire et nettoyer le SVG
+        const svgText = await file.text();
+        const parser = new DOMParser();
+        const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
+
+        // Supprimer le calque "Travail" et tout son contenu
+        const travailLayer = svgDoc.getElementById('Travail');
+        if (travailLayer) {
+          travailLayer.remove();
+          console.log('Calque "Travail" supprimé');
+        }
+
+        // Recréer le SVG nettoyé
+        const serializer = new XMLSerializer();
+        const cleanedSvg = serializer.serializeToString(svgDoc);
+        const cleanedBlob = new Blob([cleanedSvg], { type: 'image/svg+xml' });
+
         // Nom fixe pour écraser l'ancienne version
         const fileName = 'world-map.svg';
 
@@ -4296,7 +4313,7 @@
         // Upload vers Supabase Storage (bucket maps)
         const { data: uploadData, error: uploadError } = await db.storage
           .from('maps')
-          .upload(fileName, file, { contentType: 'image/svg+xml' });
+          .upload(fileName, cleanedBlob, { contentType: 'image/svg+xml' });
 
         if (uploadError) throw uploadError;
 
