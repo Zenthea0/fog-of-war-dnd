@@ -4140,7 +4140,13 @@
       }
 
       const svgMarkerElements = svg.querySelectorAll('[id^="marqueur_"]');
-      const svgMarkerNumbers = new Set();
+      const svgMarkerData = new Map(); // numéro -> {x_percent, y_percent}
+
+      // Récupérer les dimensions du SVG pour calculer les pourcentages
+      const svgRect = svg.getBoundingClientRect();
+      const svgViewBox = svg.viewBox.baseVal;
+      const svgWidth = svgViewBox.width || svgRect.width;
+      const svgHeight = svgViewBox.height || svgRect.height;
 
       svgMarkerElements.forEach(el => {
         console.log('Élément marqueur trouvé:', el.id);
@@ -4148,11 +4154,37 @@
         const match = el.id.match(/marqueur_(\d+)/);
         if (match) {
           const num = parseInt(match[1]);
-          if (!isNaN(num)) svgMarkerNumbers.add(num);
+          if (!isNaN(num)) {
+            // Récupérer la position du marqueur
+            const bbox = el.getBBox();
+            const ctm = el.getCTM();
+            let x = bbox.x + bbox.width / 2;
+            let y = bbox.y + bbox.height / 2;
+
+            // Appliquer la transformation si elle existe
+            if (ctm) {
+              const point = svg.createSVGPoint();
+              point.x = x;
+              point.y = y;
+              const transformed = point.matrixTransform(ctm);
+              // Convertir en coordonnées relatives au viewBox
+              const svgCTM = svg.getCTM();
+              if (svgCTM) {
+                x = (transformed.x - svgCTM.e) / svgCTM.a;
+                y = (transformed.y - svgCTM.f) / svgCTM.d;
+              }
+            }
+
+            const x_percent = (x / svgWidth) * 100;
+            const y_percent = (y / svgHeight) * 100;
+
+            console.log(`Marqueur ${num}: position (${x_percent.toFixed(1)}%, ${y_percent.toFixed(1)}%)`);
+            svgMarkerData.set(num, { x_percent, y_percent });
+          }
         }
       });
 
-      const svgNumbers = Array.from(svgMarkerNumbers);
+      const svgNumbers = Array.from(svgMarkerData.keys());
       console.log('Numéros de marqueurs dans le SVG:', svgNumbers);
 
       if (svgNumbers.length === 0) {
@@ -4187,11 +4219,14 @@
       const newMarkerNumbers = svgNumbers.filter(n => !existingNumbers.has(n));
 
       if (newMarkerNumbers.length > 0) {
-        const newMarkers = newMarkerNumbers.map(num => ({
-          number: num,
-          x_percent: 50,
-          y_percent: 50
-        }));
+        const newMarkers = newMarkerNumbers.map(num => {
+          const pos = svgMarkerData.get(num) || { x_percent: 50, y_percent: 50 };
+          return {
+            number: num,
+            x_percent: pos.x_percent,
+            y_percent: pos.y_percent
+          };
+        });
 
         const { error: insertError } = await db.from('markers').insert(newMarkers);
         if (insertError) {
@@ -4199,6 +4234,17 @@
           showToast('Erreur création marqueurs: ' + insertError.message, 'error');
         } else {
           console.log('Nouveaux marqueurs créés:', newMarkerNumbers);
+        }
+      }
+
+      // Mettre à jour les positions des marqueurs existants
+      for (const marker of (existingMarkers || [])) {
+        const pos = svgMarkerData.get(marker.number);
+        if (pos) {
+          await db.from('markers').update({
+            x_percent: pos.x_percent,
+            y_percent: pos.y_percent
+          }).eq('id', marker.id);
         }
       }
 
@@ -4568,33 +4614,13 @@
       // S'assurer que les notes et liens sont chargés
       if (notes.length === 0) await loadNotes();
 
+      // Charger les marqueurs avec leurs positions
+      const { data: markersData } = await db.from('markers').select('*');
+      const markersMap = new Map((markersData || []).map(m => [m.number, m]));
+
       // Charger les liens
       const { data: links } = await db.from('note_links').select('*');
       const noteLinks = links || [];
-
-      // Construire les données du graphe
-      const graphNodes = notes.map(note => {
-        const category = noteCategories.find(c => c.id === note.category_id);
-        const categoryName = category?.name || 'Autre';
-        // Compter les liens
-        const linkCount = noteLinks.filter(l =>
-          l.source_note_id === note.id || l.target_note_id === note.id
-        ).length;
-
-        return {
-          id: note.id,
-          title: note.title,
-          content: note.content,
-          category: categoryName,
-          is_completed: note.is_completed,
-          linkCount: linkCount
-        };
-      });
-
-      const graphEdges = noteLinks.map(link => ({
-        source: link.source_note_id,
-        target: link.target_note_id
-      }));
 
       // Nettoyer le SVG existant
       const container = document.getElementById('graph-container');
@@ -4603,6 +4629,48 @@
 
       const width = container.clientWidth;
       const height = container.clientHeight;
+
+      // Construire les données du graphe avec positions basées sur les marqueurs
+      let unmappedIndex = 0;
+      const graphNodes = notes.map(note => {
+        const category = noteCategories.find(c => c.id === note.category_id);
+        const categoryName = category?.name || 'Autre';
+        // Compter les liens
+        const linkCount = noteLinks.filter(l =>
+          l.source_note_id === note.id || l.target_note_id === note.id
+        ).length;
+
+        // Position initiale basée sur le marqueur ou sur le côté gauche
+        let x, y;
+        const marker = note.marker_id ? markersMap.get(note.marker_id) : null;
+        if (marker && marker.x_percent && marker.y_percent) {
+          // Positionner selon le marqueur
+          x = (marker.x_percent / 100) * width;
+          y = (marker.y_percent / 100) * height;
+        } else {
+          // Notes sans marqueur: sur le côté gauche, espacées verticalement
+          x = 80;
+          y = 50 + unmappedIndex * 40;
+          unmappedIndex++;
+        }
+
+        return {
+          id: note.id,
+          title: note.title,
+          content: note.content,
+          category: categoryName,
+          is_completed: note.is_completed,
+          linkCount: linkCount,
+          x: x,
+          y: y,
+          hasMarker: !!marker
+        };
+      });
+
+      const graphEdges = noteLinks.map(link => ({
+        source: link.source_note_id,
+        target: link.target_note_id
+      }));
 
       // Setup zoom
       graphZoom = d3.zoom()
@@ -4669,12 +4737,14 @@
       node.append('title')
         .text(d => d.title);
 
-      // Simulation force-directed
+      // Simulation force-directed avec positions basées sur les marqueurs
       graphSimulation = d3.forceSimulation(graphNodes)
-        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(100))
-        .force('charge', d3.forceManyBody().strength(-300))
-        .force('center', d3.forceCenter(width / 2, height / 2))
-        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 10))
+        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(80))
+        .force('charge', d3.forceManyBody().strength(-150))
+        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 5))
+        // Attirer les nœuds vers leur position de marqueur
+        .force('x', d3.forceX(d => d.hasMarker ? d.x : 80).strength(d => d.hasMarker ? 0.3 : 0.05))
+        .force('y', d3.forceY(d => d.hasMarker ? d.y : height / 2).strength(d => d.hasMarker ? 0.3 : 0.05))
         .on('tick', () => {
           link
             .attr('x1', d => d.source.x)
