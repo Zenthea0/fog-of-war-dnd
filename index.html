@@ -4631,17 +4631,7 @@
         .attr('fill', d => getCategoryColor(d.category))
         .attr('stroke', '#fff')
         .attr('stroke-width', 2)
-        .style('pointer-events', 'all')
-        .on('pointerenter', function(event) {
-          const d = d3.select(this.parentNode).datum();
-          showGraphTooltip(d.title, event);
-        })
-        .on('pointermove', function(event) {
-          moveGraphTooltip(event);
-        })
-        .on('pointerleave', function() {
-          hideGraphTooltip();
-        });
+        ;
 
       // Icône
       node.append('text')
@@ -4672,6 +4662,37 @@
         if (graphMode === 'focus') {
           clearHighlight();
         }
+      });
+
+      // Tooltip au survol - géré au niveau du conteneur
+      let hoveredNode = null;
+      const svgElement = document.getElementById('graph-svg');
+
+      svgElement.addEventListener('mousemove', (event) => {
+        const target = event.target;
+        const nodeGroup = target.closest('.graph-node');
+
+        if (nodeGroup) {
+          const nodeId = nodeGroup.getAttribute('data-id');
+          const nodeData = graphNodes.find(n => n.id === nodeId);
+
+          if (nodeData && hoveredNode !== nodeId) {
+            hoveredNode = nodeId;
+            showGraphTooltip(nodeData.title, event);
+          } else if (nodeData) {
+            moveGraphTooltip(event);
+          }
+        } else {
+          if (hoveredNode) {
+            hoveredNode = null;
+            hideGraphTooltip();
+          }
+        }
+      });
+
+      svgElement.addEventListener('mouseleave', () => {
+        hoveredNode = null;
+        hideGraphTooltip();
       });
 
       // Générer la légende
