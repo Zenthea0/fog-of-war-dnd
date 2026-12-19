@@ -4640,6 +4640,10 @@
         .attr('font-size', d => Math.max(12, nodeSize(d) * 0.7))
         .text(d => getCategoryIcon(d.category));
 
+      // Tooltip natif SVG (fonctionne partout, géré par le navigateur)
+      node.append('title')
+        .text(d => d.title);
+
       // Simulation force-directed
       graphSimulation = d3.forceSimulation(graphNodes)
         .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(100))
