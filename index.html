@@ -4668,11 +4668,12 @@
       let hoveredNode = null;
       const svgElement = document.getElementById('graph-svg');
 
-      svgElement.addEventListener('mousemove', (event) => {
-        console.log('SVG mousemove - target:', event.target.tagName, event.target.classList?.value);
+      function handleGraphHover(event) {
+        // Ignorer les événements touch (doigt) - tooltip uniquement pour souris/stylet
+        if (event.pointerType === 'touch') return;
+
         const target = event.target;
         const nodeGroup = target.closest('.graph-node');
-        console.log('nodeGroup:', nodeGroup ? 'trouvé' : 'non trouvé');
 
         if (nodeGroup) {
           const nodeId = nodeGroup.getAttribute('data-id');
@@ -4690,9 +4691,13 @@
             hideGraphTooltip();
           }
         }
-      });
+      }
 
-      svgElement.addEventListener('mouseleave', () => {
+      // Utiliser pointermove qui fonctionne avec souris ET tablette
+      svgElement.addEventListener('pointermove', handleGraphHover);
+
+      svgElement.addEventListener('pointerleave', (event) => {
+        if (event.pointerType === 'touch') return;
         hoveredNode = null;
         hideGraphTooltip();
       });
