@@ -1033,6 +1033,19 @@
       z-index: 100;
       display: none;
     }
+    .graph-tooltip {
+      position: absolute;
+      background: var(--bg-dark);
+      border: 1px solid var(--accent-gold-dark);
+      border-radius: 4px;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      pointer-events: none;
+      z-index: 150;
+      display: none;
+      white-space: nowrap;
+    }
     .graph-popup-header {
       padding: 0.5rem 0.75rem;
       background: var(--bg-light);
@@ -1484,6 +1497,9 @@
     </div>
     <div class="graph-container" id="graph-container">
       <svg id="graph-svg"></svg>
+
+      <!-- Tooltip (hover) -->
+      <div class="graph-tooltip" id="graph-tooltip"></div>
 
       <!-- Legend -->
       <div class="graph-legend" id="graph-legend"></div>
@@ -4602,10 +4618,20 @@
           .on('end', dragended))
         .on('click', (event, d) => {
           event.stopPropagation();
+          hideGraphTooltip();
           showGraphPopup(d, event);
           if (graphMode === 'focus') {
             highlightConnections(d.id);
           }
+        })
+        .on('mouseenter', (event, d) => {
+          showGraphTooltip(d.title, event);
+        })
+        .on('mousemove', (event, d) => {
+          moveGraphTooltip(event);
+        })
+        .on('mouseleave', () => {
+          hideGraphTooltip();
         });
 
       // Cercle de fond
@@ -4724,6 +4750,44 @@
     function closeGraphPopup() {
       document.getElementById('graph-popup').style.display = 'none';
       graphPopupNoteId = null;
+    }
+
+    function showGraphTooltip(title, event) {
+      const tooltip = document.getElementById('graph-tooltip');
+      const container = document.getElementById('graph-container');
+      const rect = container.getBoundingClientRect();
+
+      tooltip.textContent = title;
+      tooltip.style.display = 'block';
+
+      let x = event.clientX - rect.left + 12;
+      let y = event.clientY - rect.top - 25;
+
+      // Éviter de sortir de l'écran
+      if (x + tooltip.offsetWidth > rect.width) x = rect.width - tooltip.offsetWidth - 5;
+      if (y < 5) y = event.clientY - rect.top + 15;
+
+      tooltip.style.left = x + 'px';
+      tooltip.style.top = y + 'px';
+    }
+
+    function moveGraphTooltip(event) {
+      const tooltip = document.getElementById('graph-tooltip');
+      const container = document.getElementById('graph-container');
+      const rect = container.getBoundingClientRect();
+
+      let x = event.clientX - rect.left + 12;
+      let y = event.clientY - rect.top - 25;
+
+      if (x + tooltip.offsetWidth > rect.width) x = rect.width - tooltip.offsetWidth - 5;
+      if (y < 5) y = event.clientY - rect.top + 15;
+
+      tooltip.style.left = x + 'px';
+      tooltip.style.top = y + 'px';
+    }
+
+    function hideGraphTooltip() {
+      document.getElementById('graph-tooltip').style.display = 'none';
     }
 
     async function openNoteFromGraph() {
