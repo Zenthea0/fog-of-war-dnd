@@ -4624,110 +4624,23 @@
       const width = container.clientWidth;
       const height = container.clientHeight;
 
-      // Construire les données du graphe avec positions basées sur les marqueurs
-
-      // Première passe : calculer les positions des nœuds avec marqueur et leur centre
-      const nodesWithMarker = [];
-      const nodesWithoutMarker = [];
-
-      notes.forEach(note => {
+      // Construire les données du graphe
+      const graphNodes = notes.map(note => {
         const category = noteCategories.find(c => c.id === note.category_id);
         const categoryName = category?.name || 'Autre';
         const linkCount = noteLinks.filter(l =>
           l.source_note_id === note.id || l.target_note_id === note.id
         ).length;
 
-        const marker = note.marker_id ? markersMap.get(note.marker_id) : null;
-        const nodeData = {
+        return {
           id: note.id,
           title: note.title,
           content: note.content,
           category: categoryName,
           is_completed: note.is_completed,
-          linkCount: linkCount,
-          hasMarker: !!marker,
-          markerX: marker ? marker.x_percent : null,
-          markerY: marker ? marker.y_percent : null
+          linkCount: linkCount
         };
-
-        if (marker && marker.x_percent && marker.y_percent) {
-          nodesWithMarker.push(nodeData);
-        } else {
-          nodesWithoutMarker.push(nodeData);
-        }
       });
-
-      // Calculer le centre des nœuds avec marqueur
-      let centerX = width / 2, centerY = height / 2;
-      if (nodesWithMarker.length > 0) {
-        const sumX = nodesWithMarker.reduce((sum, n) => sum + n.markerX, 0);
-        const sumY = nodesWithMarker.reduce((sum, n) => sum + n.markerY, 0);
-        centerX = (sumX / nodesWithMarker.length / 100) * width;
-        centerY = (sumY / nodesWithMarker.length / 100) * height;
-      }
-
-      // Appliquer les positions directement (sans homothétie)
-      nodesWithMarker.forEach(node => {
-        node.x = (node.markerX / 100) * width;
-        node.y = (node.markerY / 100) * height;
-      });
-
-      // Layout radial pour les nœuds sans marqueur
-      // Construire un index des connexions
-      const connectionMap = new Map();
-      noteLinks.forEach(link => {
-        if (!connectionMap.has(link.source_note_id)) connectionMap.set(link.source_note_id, []);
-        if (!connectionMap.has(link.target_note_id)) connectionMap.set(link.target_note_id, []);
-        connectionMap.get(link.source_note_id).push(link.target_note_id);
-        connectionMap.get(link.target_note_id).push(link.source_note_id);
-      });
-
-      // Identifier les nœuds sans marqueur par niveau de profondeur depuis les nœuds avec marqueur
-      const markerNodeIds = new Set(nodesWithMarker.map(n => n.id));
-      const positioned = new Set(markerNodeIds);
-      const levels = []; // Array of arrays: level 0 = connected to markers, level 1 = connected to level 0, etc.
-
-      // Niveau 0 : nœuds sans marqueur connectés directement à un nœud avec marqueur
-      let currentLevel = nodesWithoutMarker.filter(node => {
-        const connections = connectionMap.get(node.id) || [];
-        return connections.some(connId => markerNodeIds.has(connId));
-      });
-
-      currentLevel.forEach(n => positioned.add(n.id));
-      if (currentLevel.length > 0) levels.push(currentLevel);
-
-      // Niveaux suivants
-      let remaining = nodesWithoutMarker.filter(n => !positioned.has(n.id));
-      while (remaining.length > 0 && levels.length < 10) {
-        const nextLevel = remaining.filter(node => {
-          const connections = connectionMap.get(node.id) || [];
-          return connections.some(connId => positioned.has(connId));
-        });
-
-        if (nextLevel.length === 0) break;
-
-        nextLevel.forEach(n => positioned.add(n.id));
-        levels.push(nextLevel);
-        remaining = remaining.filter(n => !positioned.has(n.id));
-      }
-
-      // Nœuds orphelins (non connectés)
-      if (remaining.length > 0) {
-        levels.push(remaining);
-      }
-
-      // Positionner par niveau (cercles concentriques)
-      const baseRadius = Math.min(width, height) * 0.15;
-      levels.forEach((levelNodes, levelIndex) => {
-        const radius = baseRadius + levelIndex * 60;
-        levelNodes.forEach((node, i) => {
-          const angle = (2 * Math.PI * i) / levelNodes.length + (levelIndex * 0.3); // Décalage angulaire par niveau
-          node.x = centerX + radius * Math.cos(angle);
-          node.y = centerY + radius * Math.sin(angle);
-        });
-      });
-
-      const graphNodes = [...nodesWithMarker, ...nodesWithoutMarker];
 
       const graphEdges = noteLinks.map(link => ({
         source: link.source_note_id,
@@ -4798,17 +4711,12 @@
       node.append('title')
         .text(d => d.title);
 
-      // Stocker les positions cibles pour les forces
-      const targetPositions = new Map(graphNodes.map(n => [n.id, { x: n.x, y: n.y }]));
-
-      // Simulation force-directed avec positions basées sur les marqueurs
+      // Simulation force-directed - tous les nœuds libres
       graphSimulation = d3.forceSimulation(graphNodes)
-        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(80).strength(0.3))
-        .force('charge', d3.forceManyBody().strength(-400)) // Répulsion augmentée
-        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 15)) // Collision augmentée
-        // Attirer tous les nœuds vers leur position cible (marqueur ou niveau radial)
-        .force('x', d3.forceX(d => targetPositions.get(d.id).x).strength(d => d.hasMarker ? 1 : 0.2))
-        .force('y', d3.forceY(d => targetPositions.get(d.id).y).strength(d => d.hasMarker ? 1 : 0.2))
+        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(80).strength(0.5))
+        .force('charge', d3.forceManyBody().strength(-400))
+        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 15))
+        .force('center', d3.forceCenter(width / 2, height / 2))
         .on('tick', () => {
           link
             .attr('x1', d => d.source.x)
