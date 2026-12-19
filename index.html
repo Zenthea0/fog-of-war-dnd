@@ -1390,6 +1390,28 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="marker-select-modal">
+    <div class="modal" style="width: 350px;">
+      <div class="modal-header">
+        <h3>📍 Associer un marqueur</h3>
+        <button class="btn btn-sm" onclick="closeMarkerSelectModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Sélectionner un marqueur</label>
+          <select id="marker-select" class="form-control" style="width: 100%; padding: 0.5rem;">
+            <!-- Options filled by JS -->
+          </select>
+        </div>
+        <p id="marker-select-info" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem;"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeMarkerSelectModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="confirmMarkerAssociation()">Associer</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="settings-modal">
     <div class="modal" style="width: 400px;">
       <div class="modal-header">
@@ -3185,26 +3207,60 @@
 
     // Marker association
     function showAssociateMarkerModal() {
-      console.log('Marqueurs disponibles:', markers);
-      console.log('Numéros disponibles:', markers.map(m => m.number));
+      const select = document.getElementById('marker-select');
+      const info = document.getElementById('marker-select-info');
 
-      // For now, simple prompt - could be improved with a modal showing available markers
-      const availableNumbers = markers.map(m => m.number).join(', ') || 'aucun';
-      const markerNumber = prompt(`Numéro du marqueur à associer (disponibles: ${availableNumbers}):`);
-      if (markerNumber === null) return;
+      // Trouver les marqueurs déjà liés à des notes
+      const usedMarkerNumbers = notes
+        .filter(n => n.marker_id !== null && n.id !== currentNoteId)
+        .map(n => n.marker_id);
 
-      // Extraire le numéro même si l'utilisateur tape "marqueur_1" ou juste "1"
-      const cleanedNumber = markerNumber.replace(/\D/g, ''); // Garde uniquement les chiffres
-      const parsedNumber = parseInt(cleanedNumber);
-      console.log('Numéro saisi:', markerNumber, 'nettoyé:', cleanedNumber, 'parsé:', parsedNumber);
+      // Séparer marqueurs disponibles et déjà utilisés
+      const availableMarkers = markers.filter(m => !usedMarkerNumbers.includes(m.number));
+      const usedMarkers = markers.filter(m => usedMarkerNumbers.includes(m.number));
 
-      const marker = markers.find(m => m.number === parsedNumber);
-      if (!marker) {
-        showToast(`Marqueur ${markerNumber} non trouvé (disponibles: ${availableNumbers})`, 'error');
+      // Construire les options
+      let options = '<option value="">-- Choisir un marqueur --</option>';
+
+      if (availableMarkers.length > 0) {
+        options += '<optgroup label="📍 Disponibles">';
+        availableMarkers.forEach(m => {
+          options += `<option value="${m.number}">Marqueur ${m.number}</option>`;
+        });
+        options += '</optgroup>';
+      }
+
+      if (usedMarkers.length > 0) {
+        options += '<optgroup label="🔗 Déjà liés à une note">';
+        usedMarkers.forEach(m => {
+          const linkedNote = notes.find(n => n.marker_id === m.number);
+          const noteTitle = linkedNote ? ` → ${linkedNote.title.substring(0, 20)}${linkedNote.title.length > 20 ? '...' : ''}` : '';
+          options += `<option value="${m.number}" style="color: var(--text-muted);">Marqueur ${m.number}${noteTitle}</option>`;
+        });
+        options += '</optgroup>';
+      }
+
+      select.innerHTML = options;
+      info.textContent = `${availableMarkers.length} disponible(s), ${usedMarkers.length} déjà lié(s)`;
+
+      document.getElementById('marker-select-modal').classList.add('active');
+    }
+
+    function closeMarkerSelectModal() {
+      document.getElementById('marker-select-modal').classList.remove('active');
+    }
+
+    function confirmMarkerAssociation() {
+      const select = document.getElementById('marker-select');
+      const markerNumber = parseInt(select.value);
+
+      if (!markerNumber) {
+        showToast('Veuillez sélectionner un marqueur', 'error');
         return;
       }
 
-      associateMarker(marker.number);
+      closeMarkerSelectModal();
+      associateMarker(markerNumber);
     }
 
     async function associateMarker(markerNumber) {
@@ -3953,6 +4009,7 @@
 
     async function openNoteFromPopup() {
       if (popupNoteId) {
+        const noteIdToOpen = popupNoteId; // Sauvegarder avant closeMarkerPopup
         closeMarkerPopup();
 
         // Navigation directe vers le détail de la note (sans toggle menu)
@@ -3974,7 +4031,7 @@
         if (activeLink) activeLink.classList.add('active');
 
         // Ouvrir directement le détail de la note
-        await openNoteDetail(popupNoteId);
+        await openNoteDetail(noteIdToOpen);
       }
     }
 
