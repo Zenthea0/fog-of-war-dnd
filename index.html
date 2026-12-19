@@ -4623,23 +4623,25 @@
           if (graphMode === 'focus') {
             highlightConnections(d.id);
           }
-        })
-        .on('mouseenter', (event, d) => {
-          showGraphTooltip(d.title, event);
-        })
-        .on('mousemove', (event, d) => {
-          moveGraphTooltip(event);
-        })
-        .on('mouseleave', () => {
-          hideGraphTooltip();
         });
 
-      // Cercle de fond
+      // Cercle de fond (avec événements hover)
       node.append('circle')
         .attr('r', d => nodeSize(d))
         .attr('fill', d => getCategoryColor(d.category))
         .attr('stroke', '#fff')
-        .attr('stroke-width', 2);
+        .attr('stroke-width', 2)
+        .style('pointer-events', 'all')
+        .on('mouseenter', function(event) {
+          const d = d3.select(this.parentNode).datum();
+          showGraphTooltip(d.title, event);
+        })
+        .on('mousemove', function(event) {
+          moveGraphTooltip(event);
+        })
+        .on('mouseleave', function() {
+          hideGraphTooltip();
+        });
 
       // Icône
       node.append('text')
