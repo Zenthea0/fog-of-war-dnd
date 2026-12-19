@@ -4121,8 +4121,12 @@
         marker.addEventListener('click', (e) => {
           e.stopPropagation();
           const markerId = marker.id;
-          const markerNumber = parseInt(markerId.replace('marqueur_', ''));
-          showMarkerPopup(markerNumber, e);
+          // Extraire le numéro même si format "marqueur_01_niveau2"
+          const match = markerId.match(/marqueur_(\d+)/);
+          if (match) {
+            const markerNumber = parseInt(match[1]);
+            showMarkerPopup(markerNumber, e);
+          }
         });
       });
     }
@@ -4140,8 +4144,12 @@
 
       svgMarkerElements.forEach(el => {
         console.log('Élément marqueur trouvé:', el.id);
-        const num = parseInt(el.id.replace('marqueur_', ''));
-        if (!isNaN(num)) svgMarkerNumbers.add(num);
+        // Extraire le numéro même si format "marqueur_01_niveau2"
+        const match = el.id.match(/marqueur_(\d+)/);
+        if (match) {
+          const num = parseInt(match[1]);
+          if (!isNaN(num)) svgMarkerNumbers.add(num);
+        }
       });
 
       const svgNumbers = Array.from(svgMarkerNumbers);
