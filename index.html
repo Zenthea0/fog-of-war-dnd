@@ -4669,8 +4669,10 @@
       const svgElement = document.getElementById('graph-svg');
 
       svgElement.addEventListener('mousemove', (event) => {
+        console.log('SVG mousemove - target:', event.target.tagName, event.target.classList?.value);
         const target = event.target;
         const nodeGroup = target.closest('.graph-node');
+        console.log('nodeGroup:', nodeGroup ? 'trouvé' : 'non trouvé');
 
         if (nodeGroup) {
           const nodeId = nodeGroup.getAttribute('data-id');
