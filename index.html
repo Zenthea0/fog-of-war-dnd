@@ -4632,14 +4632,14 @@
         .attr('stroke', '#fff')
         .attr('stroke-width', 2)
         .style('pointer-events', 'all')
-        .on('mouseenter', function(event) {
+        .on('pointerenter', function(event) {
           const d = d3.select(this.parentNode).datum();
           showGraphTooltip(d.title, event);
         })
-        .on('mousemove', function(event) {
+        .on('pointermove', function(event) {
           moveGraphTooltip(event);
         })
-        .on('mouseleave', function() {
+        .on('pointerleave', function() {
           hideGraphTooltip();
         });
 
