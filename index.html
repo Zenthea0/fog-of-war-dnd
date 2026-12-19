@@ -4631,41 +4631,66 @@
       const height = container.clientHeight;
 
       // Construire les données du graphe avec positions basées sur les marqueurs
-      let unmappedIndex = 0;
-      const graphNodes = notes.map(note => {
+      const SCALE_FACTOR = 5; // Facteur d'échelle pour espacer les nœuds avec marqueur
+
+      // Première passe : calculer les positions des nœuds avec marqueur et leur centre
+      const nodesWithMarker = [];
+      const nodesWithoutMarker = [];
+
+      notes.forEach(note => {
         const category = noteCategories.find(c => c.id === note.category_id);
         const categoryName = category?.name || 'Autre';
-        // Compter les liens
         const linkCount = noteLinks.filter(l =>
           l.source_note_id === note.id || l.target_note_id === note.id
         ).length;
 
-        // Position initiale basée sur le marqueur ou sur le côté gauche
-        let x, y;
         const marker = note.marker_id ? markersMap.get(note.marker_id) : null;
-        if (marker && marker.x_percent && marker.y_percent) {
-          // Positionner selon le marqueur
-          x = (marker.x_percent / 100) * width;
-          y = (marker.y_percent / 100) * height;
-        } else {
-          // Notes sans marqueur: sur le côté gauche, espacées verticalement
-          x = 80;
-          y = 50 + unmappedIndex * 40;
-          unmappedIndex++;
-        }
-
-        return {
+        const nodeData = {
           id: note.id,
           title: note.title,
           content: note.content,
           category: categoryName,
           is_completed: note.is_completed,
           linkCount: linkCount,
-          x: x,
-          y: y,
-          hasMarker: !!marker
+          hasMarker: !!marker,
+          markerX: marker ? marker.x_percent : null,
+          markerY: marker ? marker.y_percent : null
         };
+
+        if (marker && marker.x_percent && marker.y_percent) {
+          nodesWithMarker.push(nodeData);
+        } else {
+          nodesWithoutMarker.push(nodeData);
+        }
       });
+
+      // Calculer le centre des nœuds avec marqueur
+      let centerX = width / 2, centerY = height / 2;
+      if (nodesWithMarker.length > 0) {
+        const sumX = nodesWithMarker.reduce((sum, n) => sum + n.markerX, 0);
+        const sumY = nodesWithMarker.reduce((sum, n) => sum + n.markerY, 0);
+        centerX = (sumX / nodesWithMarker.length / 100) * width;
+        centerY = (sumY / nodesWithMarker.length / 100) * height;
+      }
+
+      // Appliquer les positions avec homothétie (facteur 5) depuis le centre
+      nodesWithMarker.forEach(node => {
+        const rawX = (node.markerX / 100) * width;
+        const rawY = (node.markerY / 100) * height;
+        // Homothétie depuis le centre
+        node.x = centerX + (rawX - centerX) * SCALE_FACTOR;
+        node.y = centerY + (rawY - centerY) * SCALE_FACTOR;
+      });
+
+      // Placer les nœuds sans marqueur en cercle autour du centre
+      const circleRadius = Math.min(width, height) * 0.4;
+      nodesWithoutMarker.forEach((node, i) => {
+        const angle = (2 * Math.PI * i) / nodesWithoutMarker.length;
+        node.x = centerX + circleRadius * Math.cos(angle);
+        node.y = centerY + circleRadius * Math.sin(angle);
+      });
+
+      const graphNodes = [...nodesWithMarker, ...nodesWithoutMarker];
 
       const graphEdges = noteLinks.map(link => ({
         source: link.source_note_id,
@@ -4737,14 +4762,17 @@
       node.append('title')
         .text(d => d.title);
 
+      // Stocker les positions cibles pour les forces
+      const targetPositions = new Map(graphNodes.map(n => [n.id, { x: n.x, y: n.y }]));
+
       // Simulation force-directed avec positions basées sur les marqueurs
       graphSimulation = d3.forceSimulation(graphNodes)
-        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(80))
-        .force('charge', d3.forceManyBody().strength(-150))
-        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 5))
-        // Attirer les nœuds vers leur position de marqueur
-        .force('x', d3.forceX(d => d.hasMarker ? d.x : 80).strength(d => d.hasMarker ? 0.3 : 0.05))
-        .force('y', d3.forceY(d => d.hasMarker ? d.y : height / 2).strength(d => d.hasMarker ? 0.3 : 0.05))
+        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(100))
+        .force('charge', d3.forceManyBody().strength(-200))
+        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 8))
+        // Attirer tous les nœuds vers leur position cible (marqueur ou cercle)
+        .force('x', d3.forceX(d => targetPositions.get(d.id).x).strength(d => d.hasMarker ? 0.4 : 0.1))
+        .force('y', d3.forceY(d => targetPositions.get(d.id).y).strength(d => d.hasMarker ? 0.4 : 0.1))
         .on('tick', () => {
           link
             .attr('x1', d => d.source.x)
