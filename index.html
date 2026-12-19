@@ -1024,6 +1024,10 @@
     .graph-link.dimmed {
       stroke-opacity: 0.1;
     }
+    .focus-label {
+      pointer-events: none;
+      text-shadow: 0 0 3px #000, 0 0 6px #000;
+    }
     .graph-popup {
       position: absolute;
       background: var(--bg-medium);
@@ -4668,12 +4672,59 @@
         node.y = (node.markerY / 100) * height;
       });
 
-      // Placer les nœuds sans marqueur en cercle autour du centre
-      const circleRadius = Math.min(width, height) * 0.4;
-      nodesWithoutMarker.forEach((node, i) => {
-        const angle = (2 * Math.PI * i) / nodesWithoutMarker.length;
-        node.x = centerX + circleRadius * Math.cos(angle);
-        node.y = centerY + circleRadius * Math.sin(angle);
+      // Layout radial pour les nœuds sans marqueur
+      // Construire un index des connexions
+      const connectionMap = new Map();
+      noteLinks.forEach(link => {
+        if (!connectionMap.has(link.source_note_id)) connectionMap.set(link.source_note_id, []);
+        if (!connectionMap.has(link.target_note_id)) connectionMap.set(link.target_note_id, []);
+        connectionMap.get(link.source_note_id).push(link.target_note_id);
+        connectionMap.get(link.target_note_id).push(link.source_note_id);
+      });
+
+      // Identifier les nœuds sans marqueur par niveau de profondeur depuis les nœuds avec marqueur
+      const markerNodeIds = new Set(nodesWithMarker.map(n => n.id));
+      const positioned = new Set(markerNodeIds);
+      const levels = []; // Array of arrays: level 0 = connected to markers, level 1 = connected to level 0, etc.
+
+      // Niveau 0 : nœuds sans marqueur connectés directement à un nœud avec marqueur
+      let currentLevel = nodesWithoutMarker.filter(node => {
+        const connections = connectionMap.get(node.id) || [];
+        return connections.some(connId => markerNodeIds.has(connId));
+      });
+
+      currentLevel.forEach(n => positioned.add(n.id));
+      if (currentLevel.length > 0) levels.push(currentLevel);
+
+      // Niveaux suivants
+      let remaining = nodesWithoutMarker.filter(n => !positioned.has(n.id));
+      while (remaining.length > 0 && levels.length < 10) {
+        const nextLevel = remaining.filter(node => {
+          const connections = connectionMap.get(node.id) || [];
+          return connections.some(connId => positioned.has(connId));
+        });
+
+        if (nextLevel.length === 0) break;
+
+        nextLevel.forEach(n => positioned.add(n.id));
+        levels.push(nextLevel);
+        remaining = remaining.filter(n => !positioned.has(n.id));
+      }
+
+      // Nœuds orphelins (non connectés)
+      if (remaining.length > 0) {
+        levels.push(remaining);
+      }
+
+      // Positionner par niveau (cercles concentriques)
+      const baseRadius = Math.min(width, height) * 0.15;
+      levels.forEach((levelNodes, levelIndex) => {
+        const radius = baseRadius + levelIndex * 60;
+        levelNodes.forEach((node, i) => {
+          const angle = (2 * Math.PI * i) / levelNodes.length + (levelIndex * 0.3); // Décalage angulaire par niveau
+          node.x = centerX + radius * Math.cos(angle);
+          node.y = centerY + radius * Math.sin(angle);
+        });
       });
 
       const graphNodes = [...nodesWithMarker, ...nodesWithoutMarker];
@@ -4752,12 +4803,12 @@
 
       // Simulation force-directed avec positions basées sur les marqueurs
       graphSimulation = d3.forceSimulation(graphNodes)
-        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(100))
-        .force('charge', d3.forceManyBody().strength(-200))
-        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 5))
-        // Attirer tous les nœuds vers leur position cible (marqueur ou cercle)
-        .force('x', d3.forceX(d => targetPositions.get(d.id).x).strength(d => d.hasMarker ? 1 : 0.1))
-        .force('y', d3.forceY(d => targetPositions.get(d.id).y).strength(d => d.hasMarker ? 1 : 0.1))
+        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(80).strength(0.3))
+        .force('charge', d3.forceManyBody().strength(-400)) // Répulsion augmentée
+        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 15)) // Collision augmentée
+        // Attirer tous les nœuds vers leur position cible (marqueur ou niveau radial)
+        .force('x', d3.forceX(d => targetPositions.get(d.id).x).strength(d => d.hasMarker ? 1 : 0.2))
+        .force('y', d3.forceY(d => targetPositions.get(d.id).y).strength(d => d.hasMarker ? 1 : 0.2))
         .on('tick', () => {
           link
             .attr('x1', d => d.source.x)
@@ -4986,12 +5037,34 @@
       d3.selectAll('.graph-link').classed('highlighted', d =>
         d.source.id === nodeId || d.target.id === nodeId
       );
+
+      // Afficher les labels des nœuds connectés (sauf le nœud central)
+      d3.selectAll('.graph-node').each(function(d) {
+        const group = d3.select(this);
+        // Supprimer les anciens labels
+        group.selectAll('.focus-label').remove();
+
+        if (connectedIds.has(d.id) && d.id !== nodeId) {
+          // Ajouter un label
+          const nodeRadius = Math.max(10, Math.min(24, 8 + d.linkCount * 2));
+          group.append('text')
+            .attr('class', 'focus-label')
+            .attr('x', nodeRadius + 5)
+            .attr('y', 4)
+            .attr('fill', '#fff')
+            .attr('font-size', '11px')
+            .attr('font-weight', '500')
+            .text(d.title.length > 20 ? d.title.substring(0, 18) + '…' : d.title);
+        }
+      });
     }
 
     function clearHighlight() {
       d3.selectAll('.graph-node').classed('dimmed', false);
       d3.selectAll('.graph-link').classed('dimmed', false);
       d3.selectAll('.graph-link').classed('highlighted', false);
+      // Supprimer les labels focus
+      d3.selectAll('.focus-label').remove();
     }
 
     function resetGraphZoom() {
