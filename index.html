@@ -1412,6 +1412,24 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="confirm-delete-modal">
+    <div class="modal" style="width: 320px;">
+      <div class="modal-header" style="background: var(--danger);">
+        <h3>⚠️ Confirmer la suppression</h3>
+        <button class="btn btn-sm" onclick="closeConfirmDeleteModal()">✕</button>
+      </div>
+      <div class="modal-body" style="text-align: center;">
+        <p style="margin-bottom: 0.5rem;">Voulez-vous vraiment supprimer cette note ?</p>
+        <p id="confirm-delete-title" style="font-weight: bold; color: var(--primary);"></p>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.5rem;">Cette action supprimera également tous les liens associés.</p>
+      </div>
+      <div class="modal-footer" style="justify-content: center; gap: 1rem;">
+        <button class="btn" onclick="closeConfirmDeleteModal()">Annuler</button>
+        <button class="btn btn-danger" onclick="confirmDeleteNote()">🗑️ Supprimer</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="settings-modal">
     <div class="modal" style="width: 400px;">
       <div class="modal-header">
@@ -3124,9 +3142,20 @@
       hideLoading();
     }
 
-    async function deleteCurrentNote() {
+    function deleteCurrentNote() {
       if (!currentNoteId) return;
-      if (!confirm('Supprimer cette note et tous ses liens ?')) return;
+
+      const note = notes.find(n => n.id === currentNoteId);
+      document.getElementById('confirm-delete-title').textContent = note?.title || 'Cette note';
+      document.getElementById('confirm-delete-modal').classList.add('active');
+    }
+
+    function closeConfirmDeleteModal() {
+      document.getElementById('confirm-delete-modal').classList.remove('active');
+    }
+
+    async function confirmDeleteNote() {
+      closeConfirmDeleteModal();
 
       showLoading();
       try {
