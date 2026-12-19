@@ -4756,8 +4756,8 @@
         .force('charge', d3.forceManyBody().strength(-200))
         .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 8))
         // Attirer tous les nœuds vers leur position cible (marqueur ou cercle)
-        .force('x', d3.forceX(d => targetPositions.get(d.id).x).strength(d => d.hasMarker ? 0.4 : 0.1))
-        .force('y', d3.forceY(d => targetPositions.get(d.id).y).strength(d => d.hasMarker ? 0.4 : 0.1))
+        .force('x', d3.forceX(d => targetPositions.get(d.id).x).strength(d => d.hasMarker ? 1 : 0.1))
+        .force('y', d3.forceY(d => targetPositions.get(d.id).y).strength(d => d.hasMarker ? 1 : 0.1))
         .on('tick', () => {
           link
             .attr('x1', d => d.source.x)
