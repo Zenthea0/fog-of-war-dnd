@@ -4620,7 +4620,6 @@
       const height = container.clientHeight;
 
       // Construire les données du graphe avec positions basées sur les marqueurs
-      const SCALE_FACTOR = 5; // Facteur d'échelle pour espacer les nœuds avec marqueur
 
       // Première passe : calculer les positions des nœuds avec marqueur et leur centre
       const nodesWithMarker = [];
@@ -4662,13 +4661,10 @@
         centerY = (sumY / nodesWithMarker.length / 100) * height;
       }
 
-      // Appliquer les positions avec homothétie (facteur 5) depuis le centre
+      // Appliquer les positions directement (sans homothétie)
       nodesWithMarker.forEach(node => {
-        const rawX = (node.markerX / 100) * width;
-        const rawY = (node.markerY / 100) * height;
-        // Homothétie depuis le centre
-        node.x = centerX + (rawX - centerX) * SCALE_FACTOR;
-        node.y = centerY + (rawY - centerY) * SCALE_FACTOR;
+        node.x = (node.markerX / 100) * width;
+        node.y = (node.markerY / 100) * height;
       });
 
       // Placer les nœuds sans marqueur en cercle autour du centre
