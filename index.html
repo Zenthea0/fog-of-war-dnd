@@ -1473,7 +1473,7 @@
   <!-- Graph View -->
   <div id="graph-view" class="graph-view" style="display: none;">
     <div class="graph-header">
-      <h1>🕸️ Graphe des liens</h1>
+      <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 🕸️ Graphe des liens</h1>
       <div class="graph-header-controls">
         <div class="mode-toggle">
           <button id="mode-all" class="active" onclick="setGraphMode('all')">Tout</button>
@@ -1843,9 +1843,14 @@
       document.getElementById('navOverlay').classList.toggle('open');
     }
 
+    function closeNavMenu() {
+      document.getElementById('navMenu').classList.remove('open');
+      document.getElementById('navOverlay').classList.remove('open');
+    }
+
     function navigateTo(page) {
       currentPage = page;
-      toggleNavMenu(); // Fermer le menu
+      closeNavMenu(); // Fermer le menu (sans toggle)
 
       // Masquer toutes les vues
       document.getElementById('app').classList.remove('active');
