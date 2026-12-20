@@ -1496,6 +1496,13 @@
         </select>
       </div>
 
+      <div class="notes-filters" style="margin-top: 0.5rem;">
+        <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer;">
+          <input type="checkbox" id="hide-completed-quests" onchange="filterNotes()">
+          Masquer les quêtes terminées
+        </label>
+      </div>
+
       <div class="notes-stats" id="notes-stats">
         <!-- Filled by JS -->
       </div>
@@ -3388,6 +3395,18 @@
 
       if (activeFilterCreator) {
         filteredNotes = filteredNotes.filter(n => n.created_by === activeFilterCreator);
+      }
+
+      // Filtre pour masquer les quêtes terminées
+      const hideCompletedQuests = document.getElementById('hide-completed-quests')?.checked;
+      if (hideCompletedQuests) {
+        filteredNotes = filteredNotes.filter(n => {
+          const category = noteCategories.find(c => c.id === n.category_id);
+          const categoryName = category?.name?.toLowerCase() || '';
+          const isQuest = categoryName.includes('quête') || categoryName.includes('quete');
+          // Garder si ce n'est pas une quête, ou si c'est une quête non terminée
+          return !isQuest || !n.is_completed;
+        });
       }
 
       if (searchTerm) {
