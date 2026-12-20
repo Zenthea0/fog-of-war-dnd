@@ -3789,6 +3789,12 @@
     });
 
     function handleMentionInput(e) {
+      // Seul l'admin peut créer des wiki-links
+      if (currentUser.role !== 'admin') {
+        closeMentionDropdown();
+        return;
+      }
+
       const textarea = e.target;
       const cursorPos = textarea.selectionStart;
       const text = textarea.value;
