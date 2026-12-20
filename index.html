@@ -746,6 +746,91 @@
       opacity: 0.7;
     }
 
+    /* Accordéon des notes liées */
+    .linked-notes-accordion {
+      margin-top: 2rem;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--bg-medium);
+    }
+    .accordion-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.8rem 1rem;
+      cursor: pointer;
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      color: var(--accent-gold);
+      transition: background 0.2s;
+    }
+    .accordion-header:hover {
+      background: var(--bg-light);
+    }
+    .accordion-arrow {
+      transition: transform 0.2s;
+    }
+    .accordion-arrow.open {
+      transform: rotate(90deg);
+    }
+    .accordion-content {
+      display: none;
+      border-top: 1px solid var(--border-color);
+    }
+    .accordion-content.open {
+      display: block;
+    }
+    .accordion-item {
+      border-bottom: 1px solid var(--border-color);
+    }
+    .accordion-item:last-child {
+      border-bottom: none;
+    }
+    .accordion-item-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.7rem 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .accordion-item-header:hover {
+      background: var(--bg-light);
+    }
+    .accordion-item-arrow {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      transition: transform 0.2s;
+      width: 1rem;
+    }
+    .accordion-item-arrow.open {
+      transform: rotate(90deg);
+    }
+    .accordion-item-title {
+      flex: 1;
+      font-size: 0.9rem;
+    }
+    .accordion-item-open-btn {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .accordion-item-header:hover .accordion-item-open-btn {
+      opacity: 1;
+    }
+    .accordion-item-preview {
+      display: none;
+      padding: 0.5rem 1rem 1rem 2.5rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      background: var(--bg-dark);
+    }
+    .accordion-item-preview.open {
+      display: block;
+    }
+
     /* Barre d'outils éditeur */
     .editor-toolbar {
       display: flex;
@@ -1440,6 +1525,17 @@
           </div>
           <div class="note-detail-meta" id="detail-meta"></div>
           <div class="note-detail-text" id="detail-content"></div>
+
+          <!-- Accordéon des notes liées -->
+          <div class="linked-notes-accordion" id="linked-notes-accordion">
+            <div class="accordion-header" onclick="toggleLinkedNotesAccordion()">
+              <span>🔗 Notes liées (<span id="linked-notes-count">0</span>)</span>
+              <span class="accordion-arrow" id="accordion-arrow">▸</span>
+            </div>
+            <div class="accordion-content" id="linked-notes-content">
+              <!-- Filled by JS -->
+            </div>
+          </div>
         </div>
         <aside class="note-detail-sidebar">
           <div class="links-panel">
@@ -3373,6 +3469,7 @@
 
       await loadNoteLinks(noteId);
       await loadNoteMarker(noteId);
+      await loadLinkedNotesAccordion(noteId);
 
       // Appliquer les permissions sur les boutons
       applyNoteDetailPermissions(note);
@@ -3411,6 +3508,84 @@
         btnAssociateMarker.style.display = 'none';
       }
       // Admin : tous les droits (défaut)
+    }
+
+    // ========== ACCORDÉON NOTES LIÉES ==========
+    let linkedNotesExpanded = false;
+
+    function toggleLinkedNotesAccordion() {
+      linkedNotesExpanded = !linkedNotesExpanded;
+      document.getElementById('accordion-arrow').classList.toggle('open', linkedNotesExpanded);
+      document.getElementById('linked-notes-content').classList.toggle('open', linkedNotesExpanded);
+    }
+
+    function toggleLinkedNoteItem(itemId) {
+      const arrow = document.getElementById(`item-arrow-${itemId}`);
+      const preview = document.getElementById(`item-preview-${itemId}`);
+      arrow.classList.toggle('open');
+      preview.classList.toggle('open');
+    }
+
+    async function loadLinkedNotesAccordion(noteId) {
+      const container = document.getElementById('linked-notes-content');
+      const countSpan = document.getElementById('linked-notes-count');
+      const accordion = document.getElementById('linked-notes-accordion');
+
+      try {
+        // Récupérer les liens
+        const { data: links } = await db.from('note_links')
+          .select('*')
+          .or(`source_note_id.eq.${noteId},target_note_id.eq.${noteId}`);
+
+        if (!links || links.length === 0) {
+          accordion.style.display = 'none';
+          return;
+        }
+
+        accordion.style.display = 'block';
+        countSpan.textContent = links.length;
+
+        // Récupérer les IDs des notes liées
+        const linkedNoteIds = links.map(l =>
+          l.source_note_id === noteId ? l.target_note_id : l.source_note_id
+        );
+
+        // Récupérer les notes liées
+        const linkedNotes = notes.filter(n => linkedNoteIds.includes(n.id));
+
+        // Générer le HTML
+        let html = '';
+        linkedNotes.forEach((note, index) => {
+          const category = noteCategories.find(c => c.id === note.category_id);
+          const categoryName = category?.name || 'Autre';
+          const preview = renderPreviewWithMentions(note.content, 200) || '<em>Pas de contenu</em>';
+
+          html += `
+            <div class="accordion-item">
+              <div class="accordion-item-header" onclick="toggleLinkedNoteItem('${note.id}')">
+                <span class="accordion-item-arrow" id="item-arrow-${note.id}">▸</span>
+                <span class="note-category-badge ${getCategoryClass(categoryName)}" style="font-size: 0.75rem; padding: 0.1rem 0.4rem;">${getCategoryIcon(categoryName)}</span>
+                <span class="accordion-item-title">${note.title}</span>
+                <button class="btn btn-sm accordion-item-open-btn" onclick="event.stopPropagation(); openNoteDetail('${note.id}')">Ouvrir →</button>
+              </div>
+              <div class="accordion-item-preview" id="item-preview-${note.id}">
+                ${preview}
+              </div>
+            </div>
+          `;
+        });
+
+        container.innerHTML = html;
+
+        // Réinitialiser l'état de l'accordéon
+        linkedNotesExpanded = false;
+        document.getElementById('accordion-arrow').classList.remove('open');
+        document.getElementById('linked-notes-content').classList.remove('open');
+
+      } catch (err) {
+        console.error('Error loading linked notes accordion:', err);
+        accordion.style.display = 'none';
+      }
     }
 
     async function toggleQuestCompletion(noteId) {
