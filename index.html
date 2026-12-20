@@ -4713,10 +4713,13 @@
 
       // Simulation force-directed - tous les nœuds libres
       graphSimulation = d3.forceSimulation(graphNodes)
-        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(80).strength(0.5))
-        .force('charge', d3.forceManyBody().strength(-400))
-        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 15))
+        .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(50).strength(0.8)) // Liens plus courts et plus forts
+        .force('charge', d3.forceManyBody().strength(-150)) // Répulsion réduite
+        .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 10))
         .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('x', d3.forceX(width / 2).strength(0.05)) // Attraction douce vers le centre X
+        .force('y', d3.forceY(height / 2).strength(0.05)) // Attraction douce vers le centre Y
+        .alphaDecay(0.01) // Simulation plus longue pour mieux converger
         .on('tick', () => {
           link
             .attr('x1', d => d.source.x)
