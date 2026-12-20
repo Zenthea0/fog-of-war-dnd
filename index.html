@@ -1243,9 +1243,9 @@
         <span class="icon">🕸️</span>
         Graphe des liens
       </a>
-      <a class="nav-link disabled" id="nav-link-characters">
+      <a class="nav-link" id="nav-link-characters" onclick="navigateTo('characters')">
         <span class="icon">👤</span>
-        Personnages <span style="font-size: 0.7rem; margin-left: auto;">(à venir)</span>
+        Personnages
       </a>
     </div>
     <div class="nav-footer">
@@ -1378,7 +1378,7 @@
     <header class="notes-header">
       <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 📜 Notes</h1>
       <div class="notes-toolbar">
-        <button class="btn btn-primary btn-sm" onclick="showCreateNoteModal()">+ Nouvelle Note</button>
+        <button class="btn btn-primary btn-sm" id="btn-new-note" onclick="showCreateNoteModal()">+ Nouvelle Note</button>
       </div>
     </header>
 
@@ -1404,9 +1404,9 @@
     <div id="note-detail" class="note-detail" style="display: none;">
       <div class="note-detail-header">
         <button class="btn btn-sm" onclick="closeNoteDetail()">← Retour</button>
-        <div class="note-detail-actions">
-          <button class="btn btn-sm" onclick="editCurrentNote()">✏️ Modifier</button>
-          <button class="btn btn-sm btn-danger" onclick="deleteCurrentNote()">🗑️ Supprimer</button>
+        <div class="note-detail-actions" id="note-detail-actions">
+          <button class="btn btn-sm" id="btn-edit-note" onclick="editCurrentNote()">✏️ Modifier</button>
+          <button class="btn btn-sm btn-danger" id="btn-delete-note" onclick="deleteCurrentNote()">🗑️ Supprimer</button>
         </div>
       </div>
       <div class="note-detail-body">
@@ -1425,14 +1425,14 @@
             <div class="links-section" id="detail-links">
               <!-- Filled by JS -->
             </div>
-            <button class="btn btn-sm" onclick="showAddLinkModal()" style="width: 100%; margin-top: 0.5rem;">+ Ajouter un lien</button>
+            <button class="btn btn-sm" id="btn-add-link" onclick="showAddLinkModal()" style="width: 100%; margin-top: 0.5rem;">+ Ajouter un lien</button>
           </div>
           <div class="marker-panel">
             <div class="links-panel-header">📍 Position carte</div>
             <div id="detail-marker">
               <p class="text-muted">Aucun marqueur associé</p>
             </div>
-            <button class="btn btn-sm" onclick="showAssociateMarkerModal()" style="width: 100%; margin-top: 0.5rem;">Associer un marqueur</button>
+            <button class="btn btn-sm" id="btn-associate-marker" onclick="showAssociateMarkerModal()" style="width: 100%; margin-top: 0.5rem;">Associer un marqueur</button>
           </div>
         </aside>
       </div>
@@ -1450,7 +1450,7 @@
           <!-- Filled by JS -->
         </div>
         <input type="file" id="svg-upload-input" accept="image/svg+xml,.svg,*/*" onchange="uploadSvgMap(event)" class="hidden">
-        <button class="btn btn-sm" onclick="document.getElementById('svg-upload-input').click()">📤 Importer SVG</button>
+        <button class="btn btn-sm" id="btn-import-svg" onclick="document.getElementById('svg-upload-input').click()">📤 Importer SVG</button>
       </div>
     </header>
 
@@ -1521,6 +1521,50 @@
           <span id="graph-popup-quest-status"></span>
           <button class="btn btn-sm btn-primary" onclick="openNoteFromGraph()">Ouvrir la note</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Characters View -->
+  <div id="characters-view" class="view-container" style="display: none;">
+    <header class="view-header">
+      <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 👤 Personnages</h1>
+    </header>
+
+    <!-- Vue choix (pour joueurs et admin) -->
+    <div id="characters-choice" class="view-content" style="padding: 2rem; text-align: center;">
+      <h2 style="color: var(--accent-gold); margin-bottom: 2rem;">Choisissez une vue</h2>
+      <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+        <button class="btn btn-primary" onclick="showCharactersGlobal()" style="padding: 1.5rem 2rem; font-size: 1.1rem;">
+          🏰 Vue globale
+        </button>
+        <button class="btn btn-primary" id="btn-my-character" onclick="showMyCharacter()" style="padding: 1.5rem 2rem; font-size: 1.1rem;">
+          🧙 Mon personnage
+        </button>
+      </div>
+    </div>
+
+    <!-- Vue globale -->
+    <div id="characters-global" class="view-content" style="display: none; padding: 2rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2 style="color: var(--accent-gold);">🏰 Vue globale des personnages</h2>
+        <button class="btn" onclick="backToCharactersChoice()">← Retour</button>
+      </div>
+      <div class="placeholder-message" style="text-align: center; padding: 3rem; background: var(--bg-medium); border-radius: 8px; border: 1px dashed var(--border-color);">
+        <p style="font-size: 1.2rem; color: var(--text-secondary);">🚧 Construction de la page en cours...</p>
+        <p style="color: var(--text-muted); margin-top: 1rem;">Cette page affichera bientôt la liste de tous les personnages.</p>
+      </div>
+    </div>
+
+    <!-- Vue individuelle -->
+    <div id="characters-individual" class="view-content" style="display: none; padding: 2rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2 style="color: var(--accent-gold);">🧙 <span id="character-name-title">Mon personnage</span></h2>
+        <button class="btn" onclick="backToCharactersChoice()">← Retour</button>
+      </div>
+      <div class="placeholder-message" style="text-align: center; padding: 3rem; background: var(--bg-medium); border-radius: 8px; border: 1px dashed var(--border-color);">
+        <p style="font-size: 1.2rem; color: var(--text-secondary);">🚧 Construction de la page en cours...</p>
+        <p style="color: var(--text-muted); margin-top: 1rem;">Cette page affichera bientôt la fiche de votre personnage.</p>
       </div>
     </div>
   </div>
@@ -1820,7 +1864,8 @@
           id: data.id,
           username: data.username,
           display_name: data.display_name || data.username,
-          role: data.role
+          role: data.role,
+          character_name: data.character_name
         };
         isLoggedIn = true;
         // Mettre à jour last_login
@@ -1849,14 +1894,18 @@
       const roleLabels = { mj: 'Maître du Jeu', joueur: 'Joueur', admin: 'Administrateur' };
       document.getElementById('nav-role').textContent = roleLabels[currentUser.role] || currentUser.role;
 
-      // Afficher/masquer les liens selon le rôle
-      // Notes : visible seulement pour admin et joueur (PAS le MJ)
+      // Permissions par rôle
       const notesLink = document.getElementById('nav-link-notes');
-      if (currentUser.role === 'mj') {
-        notesLink.style.display = 'none';
-      } else {
-        notesLink.style.display = 'flex';
-      }
+      const graphLink = document.getElementById('nav-link-graph');
+      const charactersLink = document.getElementById('nav-link-characters');
+
+      // Tous les liens visibles par défaut
+      notesLink.style.display = 'flex';
+      graphLink.style.display = 'flex';
+      charactersLink.style.display = 'flex';
+
+      // MJ : Notes en lecture seule (accès via le lien mais restrictions dans la page)
+      // Les restrictions de modification seront gérées dans les fonctions de notes
     }
 
     function toggleNavMenu() {
@@ -1879,6 +1928,7 @@
       document.getElementById('notes-view').style.display = 'none';
       document.getElementById('svgmap-view').style.display = 'none';
       document.getElementById('graph-view').style.display = 'none';
+      document.getElementById('characters-view').style.display = 'none';
 
       // Mettre à jour les liens actifs
       document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
@@ -1887,6 +1937,7 @@
 
       // Afficher la vue correspondante
       if (page === 'maps') {
+        // MJ → vue MJ (1.1.1), Joueurs/Admin → vue joueurs (1.1.2)
         if (currentUser.role === 'mj') {
           document.getElementById('app').classList.add('active');
           loadGMData();
@@ -1906,6 +1957,47 @@
       } else if (page === 'graph') {
         document.getElementById('graph-view').style.display = 'flex';
         initGraph();
+      } else if (page === 'characters') {
+        document.getElementById('characters-view').style.display = 'flex';
+        // MJ → directement vue globale (pas accès à 1.5.2)
+        if (currentUser.role === 'mj') {
+          showCharactersGlobal();
+        } else {
+          // Joueurs et Admin → choix
+          showCharactersChoice();
+        }
+      }
+    }
+
+    // ========== CHARACTERS FUNCTIONS ==========
+    function showCharactersChoice() {
+      document.getElementById('characters-choice').style.display = 'block';
+      document.getElementById('characters-global').style.display = 'none';
+      document.getElementById('characters-individual').style.display = 'none';
+    }
+
+    function showCharactersGlobal() {
+      document.getElementById('characters-choice').style.display = 'none';
+      document.getElementById('characters-global').style.display = 'block';
+      document.getElementById('characters-individual').style.display = 'none';
+    }
+
+    function showMyCharacter() {
+      document.getElementById('characters-choice').style.display = 'none';
+      document.getElementById('characters-global').style.display = 'none';
+      document.getElementById('characters-individual').style.display = 'block';
+      // Afficher le nom du personnage
+      if (currentUser && currentUser.character_name) {
+        document.getElementById('character-name-title').textContent = currentUser.character_name;
+      }
+    }
+
+    function backToCharactersChoice() {
+      // MJ retourne à la vue globale (pas de choix pour lui)
+      if (currentUser.role === 'mj') {
+        showCharactersGlobal();
+      } else {
+        showCharactersChoice();
       }
     }
 
@@ -1918,6 +2010,8 @@
       document.getElementById('player-view').style.display = 'none';
       document.getElementById('notes-view').style.display = 'none';
       document.getElementById('svgmap-view').style.display = 'none';
+      document.getElementById('graph-view').style.display = 'none';
+      document.getElementById('characters-view').style.display = 'none';
       document.getElementById('login-screen').style.display = 'flex';
       document.getElementById('login-username').value = '';
       document.getElementById('login-password').value = '';
@@ -3023,8 +3117,22 @@
 
         renderNotesStats();
         renderNotesGrid();
+
+        // Appliquer les restrictions de rôle
+        applyNotePermissions();
       } catch (err) {
         console.error('Error loading notes:', err);
+      }
+    }
+
+    function applyNotePermissions() {
+      const btnNewNote = document.getElementById('btn-new-note');
+
+      if (currentUser.role === 'mj') {
+        // MJ : lecture seule, pas de création
+        btnNewNote.style.display = 'none';
+      } else {
+        btnNewNote.style.display = 'inline-flex';
       }
     }
 
@@ -3174,8 +3282,43 @@
       await loadNoteLinks(noteId);
       await loadNoteMarker(noteId);
 
+      // Appliquer les permissions sur les boutons
+      applyNoteDetailPermissions(note);
+
       document.getElementById('notes-dashboard').style.display = 'none';
       document.getElementById('note-detail').style.display = 'flex';
+    }
+
+    function applyNoteDetailPermissions(note) {
+      const btnEdit = document.getElementById('btn-edit-note');
+      const btnDelete = document.getElementById('btn-delete-note');
+      const btnAddLink = document.getElementById('btn-add-link');
+      const btnAssociateMarker = document.getElementById('btn-associate-marker');
+
+      // Par défaut tout est visible
+      btnEdit.style.display = 'inline-flex';
+      btnDelete.style.display = 'inline-flex';
+      btnAddLink.style.display = 'inline-flex';
+      btnAssociateMarker.style.display = 'inline-flex';
+
+      if (currentUser.role === 'mj') {
+        // MJ : lecture seule uniquement
+        btnEdit.style.display = 'none';
+        btnDelete.style.display = 'none';
+        btnAddLink.style.display = 'none';
+        btnAssociateMarker.style.display = 'none';
+      } else if (currentUser.role === 'joueur') {
+        // Joueur : peut modifier/supprimer seulement ses propres notes
+        const isOwner = note.created_by === currentUser.id;
+        if (!isOwner) {
+          btnEdit.style.display = 'none';
+          btnDelete.style.display = 'none';
+        }
+        // Joueur ne peut pas associer de marqueur ni créer de liens
+        btnAddLink.style.display = 'none';
+        btnAssociateMarker.style.display = 'none';
+      }
+      // Admin : tous les droits (défaut)
     }
 
     async function toggleQuestCompletion(noteId) {
@@ -3311,6 +3454,12 @@
     }
 
     async function saveNote() {
+      // Vérifier les permissions
+      if (currentUser.role === 'mj') {
+        showToast('Le MJ ne peut pas modifier les notes', 'error');
+        return;
+      }
+
       const title = document.getElementById('note-title-input').value.trim();
       const content = document.getElementById('note-content-input').value.trim();
       const categoryId = document.getElementById('note-category-select').value;
@@ -3324,6 +3473,13 @@
       try {
         let savedNoteId;
         if (currentNoteId) {
+          // Vérifier que le joueur peut modifier cette note
+          const note = notes.find(n => n.id === currentNoteId);
+          if (currentUser.role === 'joueur' && note && note.created_by !== currentUser.id) {
+            showToast('Vous ne pouvez modifier que vos propres notes', 'error');
+            hideLoading();
+            return;
+          }
           // Update
           const { error } = await db.from('notes')
             .update({ title, content, category_id: categoryId, updated_at: new Date().toISOString() })
@@ -3332,9 +3488,15 @@
           savedNoteId = currentNoteId;
           showToast('Note modifiée', 'success');
         } else {
-          // Create
+          // Create - Admin crée au nom d'Aranis, joueur au nom de lui-même
+          let creatorId = currentUser.id;
+          if (currentUser.role === 'admin') {
+            // Récupérer l'ID d'Aranis
+            const { data: aranis } = await db.from('users').select('id').eq('username', 'aranis').single();
+            if (aranis) creatorId = aranis.id;
+          }
           const { data, error } = await db.from('notes')
-            .insert({ title, content, category_id: categoryId, created_by: currentUser.id })
+            .insert({ title, content, category_id: categoryId, created_by: creatorId })
             .select()
             .single();
           if (error) throw error;
@@ -3954,6 +4116,12 @@
 
     async function loadSvgMap() {
       try {
+        // Appliquer les permissions sur l'import SVG (admin seulement)
+        const btnImportSvg = document.getElementById('btn-import-svg');
+        if (btnImportSvg) {
+          btnImportSvg.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none';
+        }
+
         // Charger les notes et marqueurs pour les popups
         const { data: notesData } = await db.from('notes').select('*');
         notes = notesData || [];
