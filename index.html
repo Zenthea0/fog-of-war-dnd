@@ -4281,6 +4281,14 @@
       // Échapper le HTML
       preview = preview.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+      // Convertir les liens Markdown [Texte](URL) en liens HTML cliquables
+      preview = preview.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
+        if (url.startsWith('javascript:') || url.startsWith('data:')) {
+          return text;
+        }
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="note-external-link">${text}</a>`;
+      });
+
       // Convertir @[Titre] en spans stylés (sans onclick)
       preview = preview.replace(/@\[([^\]]+)\]/g, '<span class="note-mention">$1</span>');
 
