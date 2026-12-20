@@ -156,6 +156,7 @@
       align-items: center;
       justify-content: space-between;
       background: var(--bg-medium);
+      flex-shrink: 0;
     }
     .nav-header h2 { font-family: var(--font-display); font-size: 1rem; color: var(--accent-gold); }
     .nav-close {
@@ -172,6 +173,7 @@
       display: flex;
       align-items: center;
       gap: 0.8rem;
+      flex-shrink: 0;
     }
     .nav-avatar {
       width: 40px;
@@ -187,7 +189,7 @@
     }
     .nav-user-info .name { font-size: 0.95rem; }
     .nav-user-info .role { font-size: 0.8rem; color: var(--text-muted); text-transform: capitalize; }
-    .nav-links { flex: 1; padding: 1rem 0; overflow-y: auto; }
+    .nav-links { flex: 1; padding: 1rem 0; overflow-y: auto; min-height: 0; }
     .nav-link {
       display: flex;
       align-items: center;
@@ -204,7 +206,7 @@
     .nav-link.disabled { opacity: 0.5; cursor: not-allowed; }
     .nav-link .icon { font-size: 1.1rem; width: 24px; text-align: center; }
     .nav-divider { height: 1px; background: var(--border-color); margin: 0.5rem 1rem; }
-    .nav-footer { padding: 1rem; border-top: 1px solid var(--border-color); }
+    .nav-footer { padding: 1rem; border-top: 1px solid var(--border-color); flex-shrink: 0; }
     .nav-footer .nav-link { padding: 0.7rem 1rem; font-size: 0.85rem; }
     .nav-overlay {
       position: fixed;
@@ -1548,7 +1550,7 @@
     <div id="characters-global" class="view-content" style="display: none; padding: 2rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
         <h2 style="color: var(--accent-gold);">🏰 Vue globale des personnages</h2>
-        <button class="btn" onclick="backToCharactersChoice()">← Retour</button>
+        <button class="btn" id="btn-back-global" onclick="backToCharactersChoice()">← Retour</button>
       </div>
       <div class="placeholder-message" style="text-align: center; padding: 3rem; background: var(--bg-medium); border-radius: 8px; border: 1px dashed var(--border-color);">
         <p style="font-size: 1.2rem; color: var(--text-secondary);">🚧 Construction de la page en cours...</p>
@@ -1980,6 +1982,12 @@
       document.getElementById('characters-choice').style.display = 'none';
       document.getElementById('characters-global').style.display = 'block';
       document.getElementById('characters-individual').style.display = 'none';
+
+      // Masquer le bouton retour pour le MJ (il est envoyé directement ici)
+      const btnBackGlobal = document.getElementById('btn-back-global');
+      if (btnBackGlobal) {
+        btnBackGlobal.style.display = currentUser.role === 'mj' ? 'none' : 'inline-flex';
+      }
     }
 
     function showMyCharacter() {
