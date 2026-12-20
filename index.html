@@ -1387,8 +1387,11 @@
 
     <!-- Notes Dashboard -->
     <div id="notes-dashboard" class="notes-dashboard">
-      <div class="notes-search">
-        <input type="text" id="notes-search-input" placeholder="🔍 Rechercher dans les notes..." oninput="filterNotes()">
+      <div class="notes-search" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <input type="text" id="notes-search-input" placeholder="🔍 Rechercher dans les notes..." oninput="filterNotes()" style="flex: 1; min-width: 200px;">
+        <select id="notes-creator-filter" onchange="filterNotes()" style="min-width: 150px;">
+          <option value="">👤 Tous les auteurs</option>
+        </select>
       </div>
 
       <div class="notes-stats" id="notes-stats">
@@ -3109,8 +3112,10 @@
     // ========== NOTES SYSTEM ==========
     let notes = [];
     let noteCategories = [];
+    let noteUsers = [];
     let currentNoteId = null;
     let activeFilterCategory = null;
+    let activeFilterCreator = null;
 
     async function loadNotes() {
       try {
@@ -3124,6 +3129,13 @@
         const { data: markersData } = await db.from('markers').select('*');
         markers = markersData || [];
 
+        // Charger les utilisateurs pour le filtre par créateur
+        const { data: usersData } = await db.from('users').select('id, display_name').order('display_name');
+        noteUsers = usersData || [];
+
+        // Remplir le select des créateurs
+        populateCreatorFilter();
+
         renderNotesStats();
         renderNotesGrid();
 
@@ -3131,6 +3143,27 @@
         applyNotePermissions();
       } catch (err) {
         console.error('Error loading notes:', err);
+      }
+    }
+
+    function populateCreatorFilter() {
+      const select = document.getElementById('notes-creator-filter');
+      if (!select) return;
+
+      // Garder l'option "Tous"
+      let html = '<option value="">👤 Tous les auteurs</option>';
+
+      // Ajouter les utilisateurs qui ont créé au moins une note
+      const creatorsWithNotes = new Set(notes.map(n => n.created_by).filter(Boolean));
+      noteUsers.filter(u => creatorsWithNotes.has(u.id)).forEach(user => {
+        html += `<option value="${user.id}">${user.display_name}</option>`;
+      });
+
+      select.innerHTML = html;
+
+      // Restaurer la sélection si existante
+      if (activeFilterCreator) {
+        select.value = activeFilterCreator;
       }
     }
 
@@ -3214,6 +3247,10 @@
         filteredNotes = filteredNotes.filter(n => n.category_id === activeFilterCategory);
       }
 
+      if (activeFilterCreator) {
+        filteredNotes = filteredNotes.filter(n => n.created_by === activeFilterCreator);
+      }
+
       if (searchTerm) {
         filteredNotes = filteredNotes.filter(n =>
           n.title.toLowerCase().includes(searchTerm) ||
@@ -3257,6 +3294,10 @@
     }
 
     function filterNotes() {
+      // Mettre à jour le filtre créateur
+      const creatorSelect = document.getElementById('notes-creator-filter');
+      activeFilterCreator = creatorSelect ? creatorSelect.value : null;
+
       renderNotesGrid();
     }
 
@@ -3391,10 +3432,11 @@
             <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">${getCategoryIcon(catName)} ${catName}</div>`;
           byCategory[catName].forEach(n => {
             const link = links.find(l => (l.source_note_id === noteId && l.target_note_id === n.id) || (l.target_note_id === noteId && l.source_note_id === n.id));
+            const canRemoveLink = currentUser.role === 'admin';
             html += `
               <div class="link-item">
                 <span onclick="openNoteDetail('${n.id}')">${n.title}</span>
-                <span class="link-remove" onclick="event.stopPropagation(); removeLink('${link.id}')">✕</span>
+                ${canRemoveLink ? `<span class="link-remove" onclick="event.stopPropagation(); removeLink('${link.id}')">✕</span>` : ''}
               </div>`;
           });
           html += '</div>';
@@ -3413,10 +3455,11 @@
       if (note?.marker_id) {
         const marker = markers.find(m => m.number === note.marker_id);
         if (marker) {
+          const canRemoveMarker = currentUser.role === 'admin';
           container.innerHTML = `
             <div class="link-item">
               <span>📍 Marqueur ${marker.number}</span>
-              <span class="link-remove" onclick="dissociateMarker()">✕</span>
+              ${canRemoveMarker ? `<span class="link-remove" onclick="dissociateMarker()">✕</span>` : ''}
             </div>`;
           return;
         }
@@ -3513,8 +3556,10 @@
           showToast('Note créée', 'success');
         }
 
-        // Traiter les mentions @[...] et créer les liens
-        await processMentions(savedNoteId, content);
+        // Traiter les mentions @[...] et créer les liens (admin uniquement)
+        if (currentUser.role === 'admin') {
+          await processMentions(savedNoteId, content);
+        }
 
         await loadNotes();
         closeNoteModal();
