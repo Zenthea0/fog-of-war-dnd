@@ -138,15 +138,16 @@
     .nav-menu {
       position: fixed;
       top: 0;
+      bottom: 0;
       left: -260px;
       width: 260px;
-      height: 100vh;
       background: var(--bg-dark);
       border-right: 1px solid var(--border-color);
       z-index: 1000;
       transition: left 0.3s ease;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
     }
     .nav-menu.open { left: 0; }
     .nav-header {
