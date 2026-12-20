@@ -3532,12 +3532,22 @@
             hideLoading();
             return;
           }
+
+          // Stocker l'ancien titre pour mise à jour des wiki-links
+          const oldTitle = note ? note.title : null;
+
           // Update
           const { error } = await db.from('notes')
             .update({ title, content, category_id: categoryId, updated_at: new Date().toISOString() })
             .eq('id', currentNoteId);
           if (error) throw error;
           savedNoteId = currentNoteId;
+
+          // Si le titre a changé, mettre à jour les wiki-links dans les autres notes
+          if (oldTitle && oldTitle !== title) {
+            await updateWikiLinksAfterRename(oldTitle, title);
+          }
+
           showToast('Note modifiée', 'success');
         } else {
           // Create - Admin crée au nom d'Aranis, joueur au nom de lui-même
@@ -3573,6 +3583,43 @@
         showToast('Erreur lors de l\'enregistrement', 'error');
       }
       hideLoading();
+    }
+
+    async function updateWikiLinksAfterRename(oldTitle, newTitle) {
+      try {
+        // Chercher toutes les notes qui contiennent @[Ancien Titre]
+        const oldWikiLink = `@[${oldTitle}]`;
+        const newWikiLink = `@[${newTitle}]`;
+
+        // Récupérer les notes contenant l'ancien wiki-link
+        const { data: notesToUpdate } = await db.from('notes')
+          .select('id, content')
+          .like('content', `%${oldWikiLink}%`);
+
+        if (!notesToUpdate || notesToUpdate.length === 0) {
+          return; // Aucune note à mettre à jour
+        }
+
+        // Mettre à jour chaque note
+        let updatedCount = 0;
+        for (const note of notesToUpdate) {
+          const updatedContent = note.content.split(oldWikiLink).join(newWikiLink);
+
+          const { error } = await db.from('notes')
+            .update({ content: updatedContent, updated_at: new Date().toISOString() })
+            .eq('id', note.id);
+
+          if (!error) updatedCount++;
+        }
+
+        if (updatedCount > 0) {
+          console.log(`Wiki-links mis à jour dans ${updatedCount} note(s)`);
+          showToast(`${updatedCount} wiki-link(s) mis à jour`, 'success');
+        }
+      } catch (err) {
+        console.error('Erreur mise à jour wiki-links:', err);
+        // Ne pas bloquer si la mise à jour échoue
+      }
     }
 
     function deleteCurrentNote() {
