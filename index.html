@@ -730,6 +730,22 @@
       text-decoration: underline;
     }
 
+    .note-external-link {
+      color: #6fa8dc;
+      text-decoration: none;
+      border-bottom: 1px dashed #6fa8dc;
+      transition: all 0.2s;
+    }
+    .note-external-link:hover {
+      color: #9fc5e8;
+      border-bottom-style: solid;
+    }
+    .note-external-link::after {
+      content: ' ↗';
+      font-size: 0.75em;
+      opacity: 0.7;
+    }
+
     /* Barre d'outils éditeur */
     .editor-toolbar {
       display: flex;
@@ -1599,6 +1615,8 @@
             <span class="toolbar-separator"></span>
             <button type="button" class="toolbar-btn" onclick="formatText('ul')" title="Liste à puces">• Liste</button>
             <button type="button" class="toolbar-btn" onclick="formatText('heading')" title="Titre">H</button>
+            <span class="toolbar-separator"></span>
+            <button type="button" class="toolbar-btn" onclick="showInsertLinkModal()" title="Insérer un lien">🔗</button>
           </div>
           <div class="mention-container">
             <textarea id="note-content-input" rows="12" style="width: 100%; font-family: var(--font-body); font-size: 1rem; padding: 0.6rem; border: 1px solid var(--border-color); border-top: none; background: var(--bg-dark); color: var(--text-primary); resize: vertical;"></textarea>
@@ -1723,6 +1741,30 @@
       <div class="modal-footer">
         <button class="btn" onclick="closeRenameModal()">Annuler</button>
         <button class="btn btn-primary" onclick="confirmRename()">Renommer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Insert Link Modal -->
+  <div class="modal-overlay" id="insert-link-modal">
+    <div class="modal" style="width: 400px;">
+      <div class="modal-header">
+        <h3>🔗 Insérer un lien</h3>
+        <button class="btn btn-sm" onclick="closeInsertLinkModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Texte à afficher</label>
+          <input type="text" id="link-text-input" placeholder="Ex: Mon document">
+        </div>
+        <div class="form-group">
+          <label>URL du lien</label>
+          <input type="text" id="link-url-input" placeholder="https://...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeInsertLinkModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="insertLink()">Insérer</button>
       </div>
     </div>
   </div>
@@ -4074,6 +4116,15 @@
       // Échapper le HTML pour la sécurité
       rendered = rendered.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+      // Convertir les liens Markdown [Texte](URL) en liens HTML cliquables
+      rendered = rendered.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, text, url) => {
+        // Sécuriser l'URL (éviter javascript:, etc.)
+        if (url.startsWith('javascript:') || url.startsWith('data:')) {
+          return text; // Afficher juste le texte si URL dangereuse
+        }
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="note-external-link">${text}</a>`;
+      });
+
       // Convertir @[Titre] en liens cliquables (avant autres formatages)
       rendered = rendered.replace(/@\[([^\]]+)\]/g, (match, title) => {
         const note = notes.find(n => n.title.toLowerCase() === title.toLowerCase());
@@ -4194,6 +4245,56 @@
       const newPos = before.length + insertion.length + cursorOffset;
       textarea.setSelectionRange(newPos, newPos);
       textarea.focus();
+    }
+
+    // ========== INSERT LINK FUNCTIONS ==========
+    function showInsertLinkModal() {
+      // Pré-remplir avec le texte sélectionné
+      const textarea = document.getElementById('note-content-input');
+      const selectedText = textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+
+      document.getElementById('link-text-input').value = selectedText || '';
+      document.getElementById('link-url-input').value = '';
+      document.getElementById('insert-link-modal').classList.add('active');
+
+      // Focus sur le bon champ
+      if (selectedText) {
+        document.getElementById('link-url-input').focus();
+      } else {
+        document.getElementById('link-text-input').focus();
+      }
+    }
+
+    function closeInsertLinkModal() {
+      document.getElementById('insert-link-modal').classList.remove('active');
+    }
+
+    function insertLink() {
+      const linkText = document.getElementById('link-text-input').value.trim();
+      const linkUrl = document.getElementById('link-url-input').value.trim();
+
+      if (!linkText || !linkUrl) {
+        showToast('Le texte et l\'URL sont requis', 'error');
+        return;
+      }
+
+      // Format Markdown : [Texte](URL)
+      const markdownLink = `[${linkText}](${linkUrl})`;
+
+      const textarea = document.getElementById('note-content-input');
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const text = textarea.value;
+
+      // Insérer le lien à la position du curseur (ou remplacer la sélection)
+      textarea.value = text.substring(0, start) + markdownLink + text.substring(end);
+
+      // Repositionner le curseur après le lien
+      const newPos = start + markdownLink.length;
+      textarea.setSelectionRange(newPos, newPos);
+      textarea.focus();
+
+      closeInsertLinkModal();
     }
 
     // Raccourcis clavier pour le formatage
