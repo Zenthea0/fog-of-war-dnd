@@ -816,7 +816,8 @@
       opacity: 0;
       transition: opacity 0.2s;
     }
-    .accordion-item-header:hover .accordion-item-open-btn {
+    .accordion-item-header:hover .accordion-item-open-btn,
+    .accordion-item.expanded .accordion-item-open-btn {
       opacity: 1;
     }
     .accordion-item-preview {
@@ -3522,8 +3523,11 @@
     function toggleLinkedNoteItem(itemId) {
       const arrow = document.getElementById(`item-arrow-${itemId}`);
       const preview = document.getElementById(`item-preview-${itemId}`);
+      const item = arrow.closest('.accordion-item');
+
       arrow.classList.toggle('open');
       preview.classList.toggle('open');
+      item.classList.toggle('expanded');
     }
 
     async function loadLinkedNotesAccordion(noteId) {
@@ -3558,7 +3562,7 @@
         linkedNotes.forEach((note, index) => {
           const category = noteCategories.find(c => c.id === note.category_id);
           const categoryName = category?.name || 'Autre';
-          const preview = renderPreviewWithMentions(note.content, 200) || '<em>Pas de contenu</em>';
+          const preview = renderPreviewWithMentions(note.content, 400) || '<em>Pas de contenu</em>';
 
           html += `
             <div class="accordion-item">
