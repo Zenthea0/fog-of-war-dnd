@@ -1281,9 +1281,7 @@
 
     /* Journal de bord */
     .journal-container {
-      padding: 1rem 1.5rem;
-      max-width: 900px;
-      margin: 0 auto;
+      padding: 1rem;
       width: 100%;
       box-sizing: border-box;
     }
@@ -1291,63 +1289,34 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
       margin-bottom: 1.5rem;
       padding: 0.75rem 1rem;
       background: var(--bg-medium);
       border-radius: 8px;
       border: 1px solid var(--border-color);
     }
-    .journal-owner-info {
+    .journal-controls-left {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
-      font-size: 0.95rem;
-      color: var(--text-secondary);
-    }
-    .journal-owner-name {
-      color: var(--accent-gold);
-      font-family: var(--font-display);
+      gap: 1rem;
+      flex-wrap: wrap;
     }
     .journal-entries {
       display: flex;
       flex-direction: column;
-      gap: 0;
-      position: relative;
-    }
-    .journal-entries::before {
-      content: '';
-      position: absolute;
-      left: 1.5rem;
-      top: 0;
-      bottom: 0;
-      width: 2px;
-      background: linear-gradient(to bottom, var(--accent-gold), var(--border-color));
-      border-radius: 1px;
+      gap: 1rem;
     }
     .journal-entry {
       background: var(--bg-medium);
       border: 1px solid var(--border-color);
       border-radius: 8px;
-      margin-left: 3rem;
-      margin-bottom: 1rem;
-      position: relative;
-      transition: transform 0.2s, box-shadow 0.2s;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
     .journal-entry:hover {
-      transform: translateX(4px);
-      box-shadow: -4px 0 0 var(--accent-gold);
-    }
-    .journal-entry::before {
-      content: '📅';
-      position: absolute;
-      left: -2.5rem;
-      top: 0.75rem;
-      width: 1.5rem;
-      height: 1.5rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1rem;
+      border-color: var(--accent-gold);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
     }
     .journal-entry-header {
       display: flex;
@@ -1383,7 +1352,6 @@
       text-align: center;
       padding: 4rem 2rem;
       color: var(--text-muted);
-      margin-left: 3rem;
     }
     .journal-empty-icon {
       font-size: 3rem;
@@ -1391,42 +1359,18 @@
       opacity: 0.5;
     }
 
-    /* Responsive journal */
-    /* Tablette portrait (600px - 900px) */
-    @media (min-width: 600px) and (max-width: 900px) {
-      .journal-container {
-        padding: 1rem;
-        max-width: 100%;
-      }
-    }
-
-    /* Grand écran (> 1200px) */
-    @media (min-width: 1200px) {
-      .journal-container {
-        max-width: 1000px;
-        padding: 1.5rem 2rem;
-      }
-      .journal-entry-content {
-        font-size: 1rem;
-        padding: 1.25rem 1.5rem;
-      }
-    }
-
     /* Smartphone (< 600px) */
     @media (max-width: 600px) {
       .journal-container {
         padding: 0.5rem;
-        max-width: 100%;
       }
-      .journal-entries::before {
-        left: 0.75rem;
+      .journal-controls {
+        flex-direction: column;
+        align-items: stretch;
       }
-      .journal-entry {
-        margin-left: 1.75rem;
-      }
-      .journal-entry::before {
-        left: -1.5rem;
-        font-size: 0.8rem;
+      .journal-controls-left {
+        flex-direction: column;
+        align-items: stretch;
       }
       .journal-entry-header {
         flex-direction: column;
@@ -1435,11 +1379,6 @@
       }
       .journal-entry-actions {
         opacity: 1;
-      }
-      .journal-controls {
-        flex-direction: column;
-        gap: 0.75rem;
-        align-items: stretch;
       }
     }
 
@@ -1931,25 +1870,25 @@
 
   <!-- Journal de bord -->
   <div id="journal-view" class="view-container" style="display: none;">
-    <header class="view-header">
+    <header class="view-header" style="justify-content: flex-start;">
       <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 📖 Journal de bord</h1>
-      <div class="view-header-actions">
-        <select id="journal-user-select" onchange="loadJournalEntries()" style="display: none;">
-          <!-- Rempli par JS pour MJ/Admin -->
-        </select>
-        <button class="btn btn-primary" id="btn-new-entry" onclick="showCreateEntryModal()">+ Nouvelle entrée</button>
-      </div>
     </header>
 
     <div class="journal-container" id="journal-container">
       <div class="journal-controls">
-        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
-          Tri :
-          <select id="journal-sort" onchange="loadJournalEntries()">
-            <option value="desc">Plus récent en premier</option>
-            <option value="asc">Plus ancien en premier</option>
+        <div class="journal-controls-left">
+          <select id="journal-user-select" onchange="loadJournalEntries()" style="display: none;">
+            <!-- Rempli par JS pour MJ/Admin -->
           </select>
-        </label>
+          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
+            Tri :
+            <select id="journal-sort" onchange="loadJournalEntries()">
+              <option value="desc">Plus récent en premier</option>
+              <option value="asc">Plus ancien en premier</option>
+            </select>
+          </label>
+        </div>
+        <button class="btn btn-primary" id="btn-new-entry" onclick="showCreateEntryModal()">+ Nouvelle entrée</button>
       </div>
 
       <div class="journal-entries" id="journal-entries">
@@ -3964,6 +3903,11 @@
     }
 
     async function openNoteDetail(noteId) {
+      // Si on n'est pas sur la page des notes, y naviguer d'abord
+      if (currentPage !== 'notes') {
+        navigateTo('notes');
+      }
+
       currentNoteId = noteId;
       const note = notes.find(n => n.id === noteId);
       if (!note) return;
