@@ -1311,26 +1311,8 @@
     /* Journal de bord */
     .journal-container {
       padding: 1rem;
-      width: 100%;
-      box-sizing: border-box;
-    }
-    .journal-controls {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-bottom: 1.5rem;
-      padding: 0.75rem 1rem;
-      background: var(--bg-medium);
-      border-radius: 8px;
-      border: 1px solid var(--border-color);
-    }
-    .journal-controls-left {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      flex-wrap: wrap;
+      max-width: 900px;
+      margin: 0 auto;
     }
     .journal-entries {
       display: flex;
@@ -1388,18 +1370,10 @@
       opacity: 0.5;
     }
 
-    /* Smartphone (< 600px) */
+    /* Smartphone - Journal */
     @media (max-width: 600px) {
       .journal-container {
         padding: 0.5rem;
-      }
-      .journal-controls {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .journal-controls-left {
-        flex-direction: column;
-        align-items: stretch;
       }
       .journal-entry-header {
         flex-direction: column;
@@ -1860,9 +1834,10 @@
   </div>
 
   <!-- Characters View -->
-  <div id="characters-view" class="view-container" style="display: none;">
-    <header class="view-header">
+  <div id="characters-view" class="notes-view" style="display: none;">
+    <header class="notes-header">
       <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 👤 Personnages</h1>
+      <div class="notes-toolbar"></div>
     </header>
 
     <!-- Vue choix (pour joueurs et admin) -->
@@ -1904,27 +1879,22 @@
   </div>
 
   <!-- Journal de bord -->
-  <div id="journal-view" class="view-container" style="display: none;">
-    <header class="view-header" style="justify-content: flex-start;">
+  <div id="journal-view" class="notes-view" style="display: none;">
+    <header class="notes-header">
       <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 📖 Journal de bord</h1>
+      <div class="notes-toolbar">
+        <select id="journal-user-select" onchange="loadJournalEntries()" style="display: none;">
+          <!-- Rempli par JS pour MJ/Admin -->
+        </select>
+        <select id="journal-sort" onchange="loadJournalEntries()">
+          <option value="desc">Plus récent en premier</option>
+          <option value="asc">Plus ancien en premier</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="btn-new-entry" onclick="showCreateEntryModal()">+ Nouvelle entrée</button>
+      </div>
     </header>
 
     <div class="journal-container" id="journal-container">
-      <div class="journal-controls">
-        <div class="journal-controls-left">
-          <select id="journal-user-select" onchange="loadJournalEntries()" style="display: none;">
-            <!-- Rempli par JS pour MJ/Admin -->
-          </select>
-          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
-            Tri :
-            <select id="journal-sort" onchange="loadJournalEntries()">
-              <option value="desc">Plus récent en premier</option>
-              <option value="asc">Plus ancien en premier</option>
-            </select>
-          </label>
-        </div>
-        <button class="btn btn-primary" id="btn-new-entry" onclick="showCreateEntryModal()">+ Nouvelle entrée</button>
-      </div>
 
       <div class="journal-entries" id="journal-entries">
         <!-- Rempli par JS -->
