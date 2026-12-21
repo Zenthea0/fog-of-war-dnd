@@ -1281,9 +1281,11 @@
 
     /* Journal de bord */
     .journal-container {
-      padding: 1rem;
-      max-width: 700px;
+      padding: 1rem 1.5rem;
+      max-width: 900px;
       margin: 0 auto;
+      width: 100%;
+      box-sizing: border-box;
     }
     .journal-controls {
       display: flex;
@@ -1390,9 +1392,31 @@
     }
 
     /* Responsive journal */
+    /* Tablette portrait (600px - 900px) */
+    @media (min-width: 600px) and (max-width: 900px) {
+      .journal-container {
+        padding: 1rem;
+        max-width: 100%;
+      }
+    }
+
+    /* Grand écran (> 1200px) */
+    @media (min-width: 1200px) {
+      .journal-container {
+        max-width: 1000px;
+        padding: 1.5rem 2rem;
+      }
+      .journal-entry-content {
+        font-size: 1rem;
+        padding: 1.25rem 1.5rem;
+      }
+    }
+
+    /* Smartphone (< 600px) */
     @media (max-width: 600px) {
       .journal-container {
         padding: 0.5rem;
+        max-width: 100%;
       }
       .journal-entries::before {
         left: 0.75rem;
@@ -2435,6 +2459,16 @@
     async function initJournal() {
       const userSelect = document.getElementById('journal-user-select');
       const btnNewEntry = document.getElementById('btn-new-entry');
+
+      // Charger les notes si pas encore chargées (pour les wiki-links cliquables)
+      if (notes.length === 0) {
+        const { data: notesData } = await db.from('notes').select('*').order('updated_at', { ascending: false });
+        notes = notesData || [];
+      }
+      if (noteCategories.length === 0) {
+        const { data: cats } = await db.from('note_categories').select('*').order('name');
+        noteCategories = cats || [];
+      }
 
       if (currentUser.role === 'mj' || currentUser.role === 'admin') {
         // MJ et Admin peuvent voir les journaux de tous les joueurs
