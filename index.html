@@ -1279,6 +1279,61 @@
       color: var(--text-primary);
     }
 
+    /* Journal de bord */
+    .journal-container {
+      padding: 1rem;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .journal-controls {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 1rem;
+    }
+    .journal-entries {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .journal-entry {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .journal-entry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.75rem 1rem;
+      background: var(--bg-dark);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .journal-entry-date {
+      font-family: var(--font-display);
+      color: var(--accent-gold);
+      font-size: 0.95rem;
+    }
+    .journal-entry-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .journal-entry-content {
+      padding: 1rem;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+    .journal-empty {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-muted);
+    }
+    .journal-owner-badge {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-left: 0.5rem;
+    }
+
     /* Tablette paysage (800px - 1200px) */
     @media (min-width: 800px) and (max-width: 1200px) {
       body { font-size: 18px; }
@@ -1403,6 +1458,10 @@
       <a class="nav-link" id="nav-link-graph" onclick="navigateTo('graph')">
         <span class="icon">🕸️</span>
         Graphe des liens
+      </a>
+      <a class="nav-link" id="nav-link-journal" onclick="navigateTo('journal')">
+        <span class="icon">📖</span>
+        Journal de bord
       </a>
       <a class="nav-link" id="nav-link-characters" onclick="navigateTo('characters')">
         <span class="icon">👤</span>
@@ -1757,6 +1816,59 @@
       <div class="placeholder-message" style="text-align: center; padding: 3rem; background: var(--bg-medium); border-radius: 8px; border: 1px dashed var(--border-color);">
         <p style="font-size: 1.2rem; color: var(--text-secondary);">🚧 Construction de la page en cours...</p>
         <p style="color: var(--text-muted); margin-top: 1rem;">Cette page affichera bientôt la fiche de votre personnage.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Journal de bord -->
+  <div id="journal-view" class="view-container" style="display: none;">
+    <header class="view-header">
+      <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 📖 Journal de bord</h1>
+      <div class="view-header-actions">
+        <select id="journal-user-select" onchange="loadJournalEntries()" style="display: none;">
+          <!-- Rempli par JS pour MJ/Admin -->
+        </select>
+        <button class="btn btn-primary" id="btn-new-entry" onclick="showCreateEntryModal()">+ Nouvelle entrée</button>
+      </div>
+    </header>
+
+    <div class="journal-container" id="journal-container">
+      <div class="journal-controls">
+        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
+          Tri :
+          <select id="journal-sort" onchange="loadJournalEntries()">
+            <option value="desc">Plus récent en premier</option>
+            <option value="asc">Plus ancien en premier</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="journal-entries" id="journal-entries">
+        <!-- Rempli par JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Journal Entry Modal -->
+  <div class="modal-overlay" id="journal-entry-modal">
+    <div class="modal" style="width: 500px; max-height: 90vh;">
+      <div class="modal-header">
+        <h3 id="journal-entry-modal-title">📖 Nouvelle entrée</h3>
+        <button class="btn btn-sm" onclick="closeJournalEntryModal()">✕</button>
+      </div>
+      <div class="modal-body" style="overflow-y: auto;">
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="journal-entry-date">
+        </div>
+        <div class="form-group">
+          <label>Contenu <span style="font-size: 0.8rem; color: var(--text-muted);">— Tapez @ pour mentionner une note</span></label>
+          <textarea id="journal-entry-content" rows="12" style="width: 100%; font-family: var(--font-body); font-size: 1rem; padding: 0.6rem; border: 1px solid var(--border-color); background: var(--bg-dark); color: var(--text-primary); resize: vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeJournalEntryModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveJournalEntry()">Enregistrer</button>
       </div>
     </div>
   </div>
@@ -2147,6 +2259,7 @@
       document.getElementById('svgmap-view').style.display = 'none';
       document.getElementById('graph-view').style.display = 'none';
       document.getElementById('characters-view').style.display = 'none';
+      document.getElementById('journal-view').style.display = 'none';
 
       // Mettre à jour les liens actifs
       document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
@@ -2184,6 +2297,9 @@
           // Joueurs et Admin → choix
           showCharactersChoice();
         }
+      } else if (page === 'journal') {
+        document.getElementById('journal-view').style.display = 'flex';
+        initJournal();
       }
     }
 
@@ -2222,6 +2338,184 @@
         showCharactersGlobal();
       } else {
         showCharactersChoice();
+      }
+    }
+
+    // ========== JOURNAL DE BORD ==========
+    let journalUsers = [];
+    let currentJournalUserId = null;
+    let currentJournalEntryId = null;
+
+    async function initJournal() {
+      const userSelect = document.getElementById('journal-user-select');
+      const btnNewEntry = document.getElementById('btn-new-entry');
+
+      if (currentUser.role === 'mj' || currentUser.role === 'admin') {
+        // MJ et Admin peuvent voir les journaux de tous les joueurs
+        const { data: users } = await db.from('users')
+          .select('id, display_name')
+          .eq('role', 'joueur')
+          .order('display_name');
+        journalUsers = users || [];
+
+        // Remplir le select
+        userSelect.innerHTML = journalUsers.map(u =>
+          `<option value="${u.id}">${u.display_name}</option>`
+        ).join('');
+        userSelect.style.display = 'inline-block';
+
+        // Sélectionner le premier par défaut
+        currentJournalUserId = journalUsers[0]?.id || null;
+
+        // MJ : lecture seule, Admin : peut modifier
+        btnNewEntry.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none';
+      } else {
+        // Joueur : son propre journal uniquement
+        userSelect.style.display = 'none';
+        currentJournalUserId = currentUser.id;
+        btnNewEntry.style.display = 'inline-flex';
+      }
+
+      await loadJournalEntries();
+    }
+
+    async function loadJournalEntries() {
+      const container = document.getElementById('journal-entries');
+      const userSelect = document.getElementById('journal-user-select');
+      const sortOrder = document.getElementById('journal-sort').value;
+
+      // Mettre à jour l'utilisateur sélectionné pour MJ/Admin
+      if (currentUser.role === 'mj' || currentUser.role === 'admin') {
+        currentJournalUserId = userSelect.value;
+      }
+
+      if (!currentJournalUserId) {
+        container.innerHTML = '<div class="journal-empty">Aucun joueur disponible</div>';
+        return;
+      }
+
+      try {
+        const { data: entries } = await db.from('journal_entries')
+          .select('*')
+          .eq('user_id', currentJournalUserId)
+          .order('entry_date', { ascending: sortOrder === 'asc' });
+
+        if (!entries || entries.length === 0) {
+          const ownerName = journalUsers.find(u => u.id === currentJournalUserId)?.display_name || 'ce joueur';
+          container.innerHTML = `<div class="journal-empty">📖 Aucune entrée dans le journal de ${ownerName}</div>`;
+          return;
+        }
+
+        // Vérifier si on peut modifier (admin ou propriétaire)
+        const canEdit = currentUser.role === 'admin' || currentJournalUserId === currentUser.id;
+
+        container.innerHTML = entries.map(entry => {
+          const dateFormatted = new Date(entry.entry_date).toLocaleDateString('fr-FR', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          });
+          const content = renderContentWithMentions(entry.content);
+
+          return `
+            <div class="journal-entry">
+              <div class="journal-entry-header">
+                <span class="journal-entry-date">📅 ${dateFormatted}</span>
+                ${canEdit ? `
+                  <div class="journal-entry-actions">
+                    <button class="btn btn-sm" onclick="editJournalEntry('${entry.id}')">✏️</button>
+                    <button class="btn btn-sm" onclick="deleteJournalEntry('${entry.id}')">🗑️</button>
+                  </div>
+                ` : ''}
+              </div>
+              <div class="journal-entry-content">${content}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('Error loading journal:', err);
+        container.innerHTML = '<div class="journal-empty">Erreur de chargement</div>';
+      }
+    }
+
+    function showCreateEntryModal() {
+      currentJournalEntryId = null;
+      document.getElementById('journal-entry-modal-title').textContent = '📖 Nouvelle entrée';
+      document.getElementById('journal-entry-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('journal-entry-content').value = '';
+      document.getElementById('journal-entry-modal').classList.add('active');
+    }
+
+    async function editJournalEntry(entryId) {
+      try {
+        const { data: entry } = await db.from('journal_entries')
+          .select('*')
+          .eq('id', entryId)
+          .single();
+
+        if (!entry) return;
+
+        currentJournalEntryId = entryId;
+        document.getElementById('journal-entry-modal-title').textContent = '✏️ Modifier l\'entrée';
+        document.getElementById('journal-entry-date').value = entry.entry_date;
+        document.getElementById('journal-entry-content').value = entry.content || '';
+        document.getElementById('journal-entry-modal').classList.add('active');
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur', 'error');
+      }
+    }
+
+    function closeJournalEntryModal() {
+      document.getElementById('journal-entry-modal').classList.remove('active');
+      currentJournalEntryId = null;
+    }
+
+    async function saveJournalEntry() {
+      const entryDate = document.getElementById('journal-entry-date').value;
+      const content = document.getElementById('journal-entry-content').value.trim();
+
+      if (!entryDate) {
+        showToast('La date est requise', 'error');
+        return;
+      }
+
+      try {
+        if (currentJournalEntryId) {
+          // Modification
+          const { error } = await db.from('journal_entries')
+            .update({ entry_date: entryDate, content, updated_at: new Date().toISOString() })
+            .eq('id', currentJournalEntryId);
+          if (error) throw error;
+          showToast('Entrée modifiée', 'success');
+        } else {
+          // Création - pour admin, créer au nom du joueur sélectionné
+          const userId = currentUser.role === 'admin' ? currentJournalUserId : currentUser.id;
+          const { error } = await db.from('journal_entries')
+            .insert({ user_id: userId, entry_date: entryDate, content });
+          if (error) throw error;
+          showToast('Entrée créée', 'success');
+        }
+
+        closeJournalEntryModal();
+        await loadJournalEntries();
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur lors de l\'enregistrement', 'error');
+      }
+    }
+
+    async function deleteJournalEntry(entryId) {
+      if (!confirm('Supprimer cette entrée du journal ?')) return;
+
+      try {
+        await db.from('journal_entries').delete().eq('id', entryId);
+        showToast('Entrée supprimée', 'success');
+        await loadJournalEntries();
+      } catch (err) {
+        console.error(err);
+        showToast('Erreur', 'error');
       }
     }
 
