@@ -661,8 +661,24 @@
       transition: background 0.2s;
     }
     .link-item:hover { background: var(--bg-lighter); }
-    .link-remove {
+    .link-actions {
       margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .link-type-btn {
+      cursor: pointer;
+      font-size: 0.85rem;
+      opacity: 0.7;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .link-type-btn:hover { opacity: 1; transform: scale(1.1); }
+    .link-type-icon {
+      font-size: 0.85rem;
+      opacity: 0.5;
+    }
+    .link-remove {
       cursor: pointer;
       color: var(--text-muted);
       font-size: 0.8rem;
@@ -1090,6 +1106,27 @@
       align-items: center;
       gap: 0.5rem;
     }
+    .graph-filters {
+      display: flex;
+      gap: 1rem;
+      padding: 0.5rem 1rem;
+      background: var(--bg-medium);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .graph-filter-toggle {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .graph-filter-toggle:hover {
+      color: var(--text-primary);
+    }
+    .graph-filter-toggle input {
+      cursor: pointer;
+    }
     .graph-container {
       flex: 1;
       position: relative;
@@ -1122,6 +1159,25 @@
       stroke: var(--accent-gold);
       stroke-opacity: 1;
       stroke-width: 3px;
+    }
+    .graph-link.teleport-link {
+      stroke: #9b59b6;
+      stroke-dasharray: 5,5;
+    }
+    .graph-link.hidden {
+      display: none;
+    }
+    .active-quest-node.highlighted-quest {
+      stroke: var(--accent-gold) !important;
+      stroke-width: 4px !important;
+      filter: drop-shadow(0 0 8px var(--accent-gold));
+    }
+    @keyframes quest-pulse {
+      0%, 100% { filter: drop-shadow(0 0 4px var(--accent-gold)); }
+      50% { filter: drop-shadow(0 0 12px var(--accent-gold)); }
+    }
+    .active-quest-node.highlighted-quest {
+      animation: quest-pulse 2s ease-in-out infinite;
     }
     .graph-node.dimmed {
       opacity: 0.2;
@@ -1625,6 +1681,16 @@
         </div>
         <button class="btn btn-sm" onclick="resetGraphZoom()">↺ Recentrer</button>
       </div>
+    </div>
+    <div class="graph-filters">
+      <label class="graph-filter-toggle">
+        <input type="checkbox" id="graph-highlight-quests" onchange="updateGraphFilters()">
+        <span>🎯 Quêtes actives</span>
+      </label>
+      <label class="graph-filter-toggle">
+        <input type="checkbox" id="graph-show-teleports" checked onchange="updateGraphFilters()">
+        <span>🌀 Téléportations</span>
+      </label>
     </div>
     <div class="graph-container" id="graph-container">
       <svg id="graph-svg"></svg>
@@ -3672,11 +3738,17 @@
             <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">${getCategoryIcon(catName)} ${catName}</div>`;
           byCategory[catName].forEach(n => {
             const link = links.find(l => (l.source_note_id === noteId && l.target_note_id === n.id) || (l.target_note_id === noteId && l.source_note_id === n.id));
-            const canRemoveLink = currentUser.role === 'admin';
+            const canManageLink = currentUser.role === 'admin';
+            const linkType = link.link_type || 'normal';
+            const linkTypeIcon = linkType === 'teleport' ? '🌀' : '🔗';
+            const linkTypeTitle = linkType === 'teleport' ? 'Téléportation (clic pour changer)' : 'Normal (clic pour changer)';
             html += `
               <div class="link-item">
                 <span onclick="openNoteDetail('${n.id}')">${n.title}</span>
-                ${canRemoveLink ? `<span class="link-remove" onclick="event.stopPropagation(); removeLink('${link.id}')">✕</span>` : ''}
+                <div class="link-actions">
+                  ${canManageLink ? `<span class="link-type-btn" onclick="event.stopPropagation(); toggleLinkType('${link.id}')" title="${linkTypeTitle}">${linkTypeIcon}</span>` : `<span class="link-type-icon" title="${linkTypeTitle}">${linkTypeIcon}</span>`}
+                  ${canManageLink ? `<span class="link-remove" onclick="event.stopPropagation(); removeLink('${link.id}')">✕</span>` : ''}
+                </div>
               </div>`;
           });
           html += '</div>';
@@ -3705,6 +3777,35 @@
         }
       }
       container.innerHTML = '<p class="text-muted">Aucun marqueur associé</p>';
+    }
+
+    async function toggleLinkType(linkId) {
+      try {
+        // Récupérer le lien actuel
+        const { data: link } = await db.from('note_links')
+          .select('link_type')
+          .eq('id', linkId)
+          .single();
+
+        const currentType = link?.link_type || 'normal';
+        const newType = currentType === 'normal' ? 'teleport' : 'normal';
+
+        // Mettre à jour
+        const { error } = await db.from('note_links')
+          .update({ link_type: newType })
+          .eq('id', linkId);
+
+        if (error) throw error;
+
+        // Recharger l'affichage des liens
+        await loadNoteLinks(currentNoteId);
+
+        const typeLabel = newType === 'teleport' ? 'téléportation' : 'normal';
+        showToast(`Lien changé en ${typeLabel}`, 'success');
+      } catch (err) {
+        console.error('Error toggling link type:', err);
+        showToast('Erreur lors du changement de type', 'error');
+      }
     }
 
     function closeNoteDetail() {
@@ -5226,7 +5327,8 @@
 
       const graphEdges = noteLinks.map(link => ({
         source: link.source_note_id,
-        target: link.target_note_id
+        target: link.target_note_id,
+        linkType: link.link_type || 'normal'
       }));
 
       // Setup zoom
@@ -5248,7 +5350,10 @@
         .data(graphEdges)
         .enter()
         .append('line')
-        .attr('class', 'graph-link');
+        .attr('class', d => `graph-link ${d.linkType === 'teleport' ? 'teleport-link' : ''}`)
+        .attr('stroke', d => d.linkType === 'teleport' ? '#9b59b6' : '#666')
+        .attr('stroke-dasharray', d => d.linkType === 'teleport' ? '5,5' : 'none')
+        .attr('data-link-type', d => d.linkType);
 
       // Créer les nœuds
       const nodeSize = (d) => Math.max(10, Math.min(24, 8 + d.linkCount * 2));
@@ -5280,7 +5385,10 @@
         .attr('fill', d => getCategoryColor(d.category))
         .attr('stroke', '#fff')
         .attr('stroke-width', 2)
-        ;
+        .attr('class', d => {
+          const isQuest = d.category.toLowerCase().includes('quête') || d.category.toLowerCase().includes('quete');
+          return isQuest && !d.is_completed ? 'active-quest-node' : '';
+        });
 
       // Icône
       node.append('text')
@@ -5511,6 +5619,17 @@
       if (mode === 'all') {
         clearHighlight();
       }
+    }
+
+    function updateGraphFilters() {
+      const highlightQuests = document.getElementById('graph-highlight-quests')?.checked;
+      const showTeleports = document.getElementById('graph-show-teleports')?.checked;
+
+      // Surbrillance des quêtes actives
+      d3.selectAll('.active-quest-node').classed('highlighted-quest', highlightQuests);
+
+      // Afficher/masquer les téléportations
+      d3.selectAll('.graph-link[data-link-type="teleport"]').classed('hidden', !showTeleports);
     }
 
     function highlightConnections(nodeId) {
