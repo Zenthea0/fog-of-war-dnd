@@ -2423,7 +2423,21 @@
       showLoading();
       try {
         const { data, error } = await db.from('users').select('*').eq('username', username).single();
-        if (error || !data) {
+
+        // Distinguer les types d'erreurs
+        if (error) {
+          console.error('Erreur Supabase:', error);
+          if (error.code === 'PGRST116') {
+            // Pas de résultat trouvé
+            showToast('Identifiant inconnu', 'error');
+          } else {
+            // Autre erreur (connexion, CORS, etc.)
+            showToast('Erreur de connexion au serveur', 'error');
+          }
+          hideLoading();
+          return;
+        }
+        if (!data) {
           showToast('Identifiant inconnu', 'error');
           hideLoading();
           return;
