@@ -2991,7 +2991,9 @@
       mapImage.crossOrigin = 'anonymous';
       mapImage.onload = () => { initializeCanvases(); hideLoading(); };
       mapImage.onerror = () => { showToast('Erreur lors du chargement de l\'image', 'error'); hideLoading(); };
-      mapImage.src = currentImage.image_path;
+      // Cache-busting pour forcer le rechargement
+      const cacheBuster = `?t=${Date.now()}`;
+      mapImage.src = currentImage.image_path + cacheBuster;
     }
 
     function initializeCanvases() {
@@ -3635,7 +3637,9 @@
       playerMapImage.crossOrigin = 'anonymous';
       playerMapImage.onload = () => { initializePlayerCanvases(img); hideLoading(); };
       playerMapImage.onerror = () => { showToast('Erreur lors du chargement', 'error'); hideLoading(); };
-      playerMapImage.src = img.image_path;
+      // Cache-busting pour forcer le rechargement
+      const cacheBuster = `?t=${Date.now()}`;
+      playerMapImage.src = img.image_path + cacheBuster;
     }
 
     function initializePlayerCanvases(img) {
@@ -5272,7 +5276,9 @@
 
         if (maps && maps.length > 0) {
           currentSvgMap = maps[0];
-          await displaySvgMap(currentSvgMap.svg_path);
+          // Cache-busting : ajouter updated_at pour forcer le rechargement si la carte a changé
+          const cacheBuster = currentSvgMap.updated_at ? `?t=${new Date(currentSvgMap.updated_at).getTime()}` : `?t=${Date.now()}`;
+          await displaySvgMap(currentSvgMap.svg_path + cacheBuster);
         } else {
           document.getElementById('svgmap-wrapper').style.display = 'none';
           document.getElementById('svgmap-empty').style.display = 'block';
