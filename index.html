@@ -2232,7 +2232,72 @@
       updateBrushPreview();
       setupCanvasEvents();
       setupPlayerCanvasEvents();
+      // Vérifier si une session existe
+      checkSession();
     });
+
+    // ========== SESSION MANAGEMENT ==========
+    const SESSION_KEY = 'fow_session';
+    const SESSION_DURATION = 24 * 60 * 60 * 1000; // 24 heures en millisecondes
+
+    function saveSession(userId) {
+      const session = {
+        userId: userId,
+        loginTime: Date.now()
+      };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    }
+
+    function clearSession() {
+      localStorage.removeItem(SESSION_KEY);
+    }
+
+    async function checkSession() {
+      const sessionData = localStorage.getItem(SESSION_KEY);
+      if (!sessionData) return;
+
+      try {
+        const session = JSON.parse(sessionData);
+        const elapsed = Date.now() - session.loginTime;
+
+        // Vérifier si la session a expiré (24h)
+        if (elapsed > SESSION_DURATION) {
+          clearSession();
+          return;
+        }
+
+        // Récupérer l'utilisateur depuis la base
+        const { data: user, error } = await db.from('users')
+          .select('*')
+          .eq('id', session.userId)
+          .single();
+
+        if (error || !user) {
+          clearSession();
+          return;
+        }
+
+        // Restaurer la session
+        currentUser = {
+          id: user.id,
+          username: user.username,
+          display_name: user.display_name || user.username,
+          role: user.role,
+          character_name: user.character_name
+        };
+        isLoggedIn = true;
+
+        // Mettre à jour le menu et afficher l'app
+        updateNavMenu();
+        document.getElementById('login-screen').style.display = 'none';
+        navigateTo('maps');
+
+        console.log('Session restaurée pour', currentUser.display_name);
+      } catch (err) {
+        console.error('Erreur restauration session:', err);
+        clearSession();
+      }
+    }
 
     // ========== LOGIN / NAVIGATION ==========
     async function handleLogin(event) {
@@ -2262,6 +2327,8 @@
           character_name: data.character_name
         };
         isLoggedIn = true;
+        // Sauvegarder la session (24h)
+        saveSession(data.id);
         // Mettre à jour last_login
         await db.from('users').update({ last_login: new Date().toISOString() }).eq('id', currentUser.id);
         // Mettre à jour le menu
@@ -2618,6 +2685,7 @@
     }
 
     function logout() {
+      clearSession(); // Supprimer la session du localStorage
       currentUser = null;
       isLoggedIn = false;
       currentPage = 'maps';
