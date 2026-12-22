@@ -2293,9 +2293,124 @@
         navigateTo('maps');
 
         console.log('Session restaurée pour', currentUser.display_name);
+        // Démarrer la synchronisation temps réel
+        setupRealtimeSubscriptions();
       } catch (err) {
         console.error('Erreur restauration session:', err);
         clearSession();
+      }
+    }
+
+    // ========== REALTIME SYNC ==========
+    let realtimeChannel = null;
+
+    function setupRealtimeSubscriptions() {
+      // Nettoyer les anciennes subscriptions
+      if (realtimeChannel) {
+        db.removeChannel(realtimeChannel);
+      }
+
+      realtimeChannel = db.channel('app-changes')
+        // Notes
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, handleNotesChange)
+        // Liens entre notes
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'note_links' }, handleNoteLinksChange)
+        // Catégories
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'note_categories' }, handleCategoriesChange)
+        // Marqueurs carte
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'markers' }, handleMarkersChange)
+        // Images/Brouillard
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'images' }, handleImagesChange)
+        // Journal
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'journal_entries' }, handleJournalChange)
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            console.log('✓ Synchronisation temps réel activée');
+          }
+        });
+    }
+
+    function cleanupRealtimeSubscriptions() {
+      if (realtimeChannel) {
+        db.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+        console.log('Synchronisation temps réel désactivée');
+      }
+    }
+
+    // Handlers pour chaque table
+    async function handleNotesChange(payload) {
+      console.log('Notes changées:', payload.eventType);
+      const { eventType, new: newRecord, old: oldRecord } = payload;
+
+      if (eventType === 'INSERT') {
+        notes.push(newRecord);
+        showToast(`Nouvelle note : ${newRecord.title}`, 'info');
+      } else if (eventType === 'UPDATE') {
+        const index = notes.findIndex(n => n.id === newRecord.id);
+        if (index !== -1) notes[index] = newRecord;
+      } else if (eventType === 'DELETE') {
+        notes = notes.filter(n => n.id !== oldRecord.id);
+      }
+
+      // Rafraîchir l'affichage si on est sur la page des notes
+      if (currentPage === 'notes') {
+        renderNotesList();
+        updateNotesStats();
+      }
+      // Rafraîchir le graphe si visible
+      if (currentPage === 'graph') {
+        await loadGraphData();
+      }
+    }
+
+    async function handleNoteLinksChange(payload) {
+      console.log('Liens changés:', payload.eventType);
+      // Rafraîchir le graphe si visible
+      if (currentPage === 'graph') {
+        await loadGraphData();
+      }
+      // Rafraîchir le détail de note si ouvert
+      if (currentNoteId) {
+        await loadNoteLinks(currentNoteId);
+        await loadLinkedNotesAccordion(currentNoteId);
+      }
+    }
+
+    async function handleCategoriesChange(payload) {
+      console.log('Catégories changées:', payload.eventType);
+      // Recharger les catégories
+      const { data } = await db.from('note_categories').select('*').order('name');
+      noteCategories = data || [];
+      // Rafraîchir le filtre si sur la page notes
+      if (currentPage === 'notes') {
+        renderCategoryFilters();
+      }
+    }
+
+    async function handleMarkersChange(payload) {
+      console.log('Marqueurs changés:', payload.eventType);
+      // Rafraîchir la carte du monde si visible
+      if (currentPage === 'svgmap') {
+        await loadSvgMapMarkers();
+      }
+    }
+
+    async function handleImagesChange(payload) {
+      console.log('Images changées:', payload.eventType);
+      // Rafraîchir la vue cartes si visible
+      if (currentPage === 'maps') {
+        await loadPlayerImages();
+      }
+    }
+
+    async function handleJournalChange(payload) {
+      console.log('Journal changé:', payload.eventType);
+      const { eventType, new: newRecord } = payload;
+
+      // Rafraîchir le journal si visible et si c'est le journal affiché
+      if (currentPage === 'journal' && currentJournalUserId === newRecord?.user_id) {
+        await loadJournalEntries();
       }
     }
 
@@ -2340,6 +2455,8 @@
           navigateTo('maps'); // Les joueurs voient aussi les cartes par défaut
         }
         document.getElementById('login-screen').style.display = 'none';
+        // Démarrer la synchronisation temps réel
+        setupRealtimeSubscriptions();
         showToast(`Bienvenue, ${currentUser.display_name} !`, 'success');
       } catch (err) {
         console.error(err);
@@ -2686,6 +2803,7 @@
 
     function logout() {
       clearSession(); // Supprimer la session du localStorage
+      cleanupRealtimeSubscriptions(); // Arrêter la synchronisation temps réel
       currentUser = null;
       isLoggedIn = false;
       currentPage = 'maps';
