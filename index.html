@@ -5258,10 +5258,13 @@
 
     async function loadSvgMap() {
       try {
-        // Appliquer les permissions sur l'import SVG (admin seulement)
+        // Afficher l'écran de chargement
+        document.getElementById('loading-overlay').classList.add('active');
+
+        // Masquer le bouton d'import immédiatement (sera réaffiché si admin)
         const btnImportSvg = document.getElementById('btn-import-svg');
         if (btnImportSvg) {
-          btnImportSvg.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none';
+          btnImportSvg.style.display = 'none';
         }
 
         // Charger les notes et marqueurs pour les popups
@@ -5284,9 +5287,17 @@
           document.getElementById('svgmap-empty').style.display = 'block';
           document.getElementById('level-buttons').innerHTML = '';
         }
+
+        // Appliquer les permissions sur l'import SVG (admin seulement) après chargement
+        if (btnImportSvg) {
+          btnImportSvg.style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none';
+        }
       } catch (err) {
         console.error('Error loading SVG map:', err);
       }
+
+      // Masquer l'écran de chargement
+      document.getElementById('loading-overlay').classList.remove('active');
     }
 
     async function displaySvgMap(svgUrl) {
