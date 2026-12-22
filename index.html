@@ -729,19 +729,29 @@
     .mention-dropdown {
       display: none;
       position: absolute;
-      bottom: 100%;
+      top: 100%;
       left: 0;
       right: 0;
-      max-height: 200px;
+      max-height: 250px;
       overflow-y: auto;
       background: var(--bg-medium);
       border: 1px solid var(--accent-gold);
       border-radius: 4px;
-      box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.4);
-      z-index: 100;
-      margin-bottom: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      z-index: 1100;
+      margin-top: 4px;
     }
     .mention-dropdown.active { display: block; }
+
+    /* Permettre au dropdown de dépasser le modal */
+    #journal-entry-modal .modal-body,
+    #note-modal .modal-body {
+      overflow: visible;
+    }
+    #journal-entry-modal .modal,
+    #note-modal .modal {
+      overflow: visible;
+    }
     .mention-item {
       display: flex;
       align-items: center;
@@ -1904,7 +1914,7 @@
 
   <!-- Journal Entry Modal -->
   <div class="modal-overlay" id="journal-entry-modal">
-    <div class="modal" style="width: 500px; max-height: 90vh;">
+    <div class="modal" style="width: 90%; max-width: 700px; max-height: 90vh;">
       <div class="modal-header">
         <h3 id="journal-entry-modal-title">📖 Nouvelle entrée</h3>
         <button class="btn btn-sm" onclick="closeJournalEntryModal()">✕</button>
@@ -1929,7 +1939,7 @@
 
   <!-- Note Create/Edit Modal -->
   <div class="modal-overlay" id="note-modal">
-    <div class="modal" style="width: 500px; max-height: 90vh;">
+    <div class="modal" style="width: 90%; max-width: 700px; max-height: 90vh;">
       <div class="modal-header">
         <h3 id="note-modal-title">📝 Nouvelle Note</h3>
         <button class="btn btn-sm" onclick="closeNoteModal()">✕</button>
