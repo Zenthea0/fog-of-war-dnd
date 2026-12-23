@@ -3593,6 +3593,7 @@
       }
 
       currentCharacter = character;
+      characterSpellSlots = {}; // Reset pour le nouveau personnage
       document.getElementById('no-character-message').style.display = 'none';
       document.getElementById('character-sheet').style.display = 'flex';
 
@@ -3631,7 +3632,7 @@
         const spellMod = getSpellcastingMod(c);
         document.getElementById('char-spell-attack').textContent = '+' + (spellMod + profBonus);
         document.getElementById('char-spell-dc').textContent = 8 + spellMod + profBonus;
-        renderSpellSlots();
+        renderSpellSlots(true); // forceInit car nouveau personnage chargé
       } else {
         document.getElementById('spellcasting-section').style.display = 'none';
       }
@@ -3760,21 +3761,23 @@
       return null;
     }
 
-    function renderSpellSlots() {
+    function renderSpellSlots(forceInit = false) {
       const c = currentCharacter;
       const isHalf = isHalfCaster(c.class_name);
       const slots = getSpellSlotsTable(c.level, isHalf);
       const maxLevel = isHalf ? 5 : 9;
 
-      // Initialiser characterSpellSlots depuis les données sauvegardées ou par défaut
-      const savedSlots = parseJsonField(c.spell_slots_used, {});
-      if (savedSlots && Object.keys(savedSlots).length > 0) {
-        characterSpellSlots = savedSlots;
-      } else {
-        characterSpellSlots = {};
-        for (let i = 0; i < slots.length; i++) {
-          if (slots[i] > 0) {
-            characterSpellSlots[i + 1] = { used: 0, max: slots[i] };
+      // Initialiser characterSpellSlots SEULEMENT si vide ou si forceInit
+      if (forceInit || Object.keys(characterSpellSlots).length === 0) {
+        const savedSlots = parseJsonField(c.spell_slots_used, {});
+        if (savedSlots && Object.keys(savedSlots).length > 0) {
+          characterSpellSlots = savedSlots;
+        } else {
+          characterSpellSlots = {};
+          for (let i = 0; i < slots.length; i++) {
+            if (slots[i] > 0) {
+              characterSpellSlots[i + 1] = { used: 0, max: slots[i] };
+            }
           }
         }
       }
