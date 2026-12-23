@@ -3143,7 +3143,7 @@
     async function exportFullBackup() {
       showLoading();
       try {
-        // Récupérer toutes les données (lecture seule)
+        // Récupérer toutes les données SAUF images et svg_maps (trop lourdes)
         const [
           { data: users },
           { data: notesData },
@@ -3151,9 +3151,7 @@
           { data: noteLinks },
           { data: journalEntries },
           { data: foldersData },
-          { data: imagesData },
           { data: markersData },
-          { data: svgMaps },
           { data: characters },
           { data: settings }
         ] = await Promise.all([
@@ -3163,50 +3161,16 @@
           db.from('note_links').select('*'),
           db.from('journal_entries').select('*'),
           db.from('folders').select('*'),
-          db.from('images').select('*'),
           db.from('markers').select('*'),
-          db.from('svg_maps').select('*'),
           db.from('characters').select('*'),
           db.from('settings').select('*')
         ]);
-
-        // Convertir les images en base64 pour sauvegarde complète
-        const imagesWithBase64 = await Promise.all((imagesData || []).map(async (img) => {
-          try {
-            const cacheBuster = `?t=${Date.now()}`;
-            const response = await fetch(img.image_path + cacheBuster);
-            const blob = await response.blob();
-            const base64 = await new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onloadend = () => resolve(reader.result);
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
-            });
-            return { ...img, image_base64: base64 };
-          } catch (e) {
-            console.warn('Image non récupérable:', img.name);
-            return { ...img, image_base64: null };
-          }
-        }));
-
-        // Convertir les SVG en base64
-        const svgMapsWithBase64 = await Promise.all((svgMaps || []).map(async (svg) => {
-          try {
-            if (!svg.svg_path) return svg;
-            const cacheBuster = `?t=${Date.now()}`;
-            const response = await fetch(svg.svg_path + cacheBuster);
-            const svgText = await response.text();
-            return { ...svg, svg_content: svgText };
-          } catch (e) {
-            console.warn('SVG non récupérable:', svg.name);
-            return { ...svg, svg_content: null };
-          }
-        }));
 
         const backup = {
           version: 2,
           exportDate: new Date().toISOString(),
           exportedBy: currentUser.username,
+          note: "Les images et cartes SVG ne sont pas incluses",
           tables: {
             users: users || [],
             notes: notesData || [],
@@ -3214,9 +3178,7 @@
             note_links: noteLinks || [],
             journal_entries: journalEntries || [],
             folders: foldersData || [],
-            images: imagesWithBase64,
             markers: markersData || [],
-            svg_maps: svgMapsWithBase64,
             characters: characters || [],
             settings: settings || []
           }
@@ -3228,11 +3190,11 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `fog-of-war-backup-complet-${new Date().toISOString().split('T')[0]}.json`;
+        a.download = `fog-of-war-backup-${new Date().toISOString().split('T')[0]}.json`;
         a.click();
         URL.revokeObjectURL(url);
 
-        showToast('Backup complet téléchargé', 'success');
+        showToast('Backup téléchargé', 'success');
       } catch (err) {
         console.error('Erreur backup:', err);
         showToast('Erreur lors du backup', 'error');
@@ -3266,9 +3228,8 @@ Contenu du backup (${backup.exportDate}) :
 - ${tables.notes?.length || 0} notes
 - ${tables.note_categories?.length || 0} catégories
 - ${tables.journal_entries?.length || 0} entrées journal
-- ${tables.images?.length || 0} images
+- ${tables.folders?.length || 0} dossiers
 - ${tables.markers?.length || 0} marqueurs
-- ${tables.svg_maps?.length || 0} cartes SVG
 - ${tables.characters?.length || 0} personnages
 
 Voulez-vous continuer ?
@@ -3343,17 +3304,6 @@ Voulez-vous continuer ?
         if (tables.settings?.length > 0) {
           for (const setting of tables.settings) {
             const { error } = await db.from('settings').upsert(setting, { onConflict: 'id' });
-            if (error) errorCount++; else importedCount++;
-          }
-        }
-
-        // Note: Les images et SVG avec base64 nécessitent un traitement spécial
-        // Pour l'instant, on importe uniquement les métadonnées
-        if (tables.images?.length > 0) {
-          for (const img of tables.images) {
-            // Exclure le base64 de l'import (trop volumineux, nécessite re-upload)
-            const { image_base64, ...imgData } = img;
-            const { error } = await db.from('images').upsert(imgData, { onConflict: 'id' });
             if (error) errorCount++; else importedCount++;
           }
         }
