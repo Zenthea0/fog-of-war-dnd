@@ -420,7 +420,38 @@
       #app.active { flex-direction: column; }
       .toolbar { overflow-x: auto; flex-wrap: nowrap; }
       .toolbar-section { flex-shrink: 0; }
-      .player-sidebar { display: none; }
+      /* Player sidebar en mode horizontal */
+      .player-main { flex-direction: column; }
+      .player-sidebar {
+        width: 100%;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        overflow-y: visible;
+        overflow-x: auto;
+      }
+      .player-sidebar h3 { display: none; }
+      .player-image-list {
+        display: flex;
+        flex-direction: row;
+        gap: 0.5rem;
+        padding: 0.5rem;
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+      .player-image-item {
+        flex-shrink: 0;
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        background: var(--bg-medium);
+        border: 1px solid var(--border-color);
+      }
+      .player-image-item.selected {
+        background: var(--accent-gold);
+        color: var(--bg-darkest);
+        border-left: none;
+        border-color: var(--accent-gold);
+      }
     }
     .hidden { display: none !important; }
 
@@ -3548,7 +3579,12 @@ Voulez-vous continuer ?
         markers = markersData || [];
         if (markers.length > 0) nextMarkerNumber = Math.max(...markers.map(m => m.number)) + 1;
         renderPlayerImageList();
-        if (images.length > 0) selectPlayerImage(images[0].id);
+        if (images.length > 0) {
+          // Restaurer la carte précédemment sélectionnée si elle existe encore
+          const savedImageId = localStorage.getItem('fow_selected_image');
+          const savedImageExists = savedImageId && images.some(img => img.id === savedImageId);
+          selectPlayerImage(savedImageExists ? savedImageId : images[0].id);
+        }
       } catch (err) {
         console.error(err);
         showToast('Erreur lors du chargement', 'error');
@@ -4310,6 +4346,8 @@ Voulez-vous continuer ?
 
     async function selectPlayerImage(imageId) {
       playerSelectedImageId = imageId;
+      // Sauvegarder la sélection pour la restaurer après un refresh
+      localStorage.setItem('fow_selected_image', imageId);
       const img = images.find(i => i.id === imageId);
       if (!img) return;
       renderPlayerImageList();
