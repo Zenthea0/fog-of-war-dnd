@@ -3678,8 +3678,9 @@
       const maxLevel = isHalf ? 5 : 9;
 
       // Initialiser characterSpellSlots depuis les données sauvegardées ou par défaut
-      if (c.spell_slots_used) {
-        characterSpellSlots = JSON.parse(c.spell_slots_used);
+      const savedSlots = parseJsonField(c.spell_slots_used, {});
+      if (savedSlots && Object.keys(savedSlots).length > 0) {
+        characterSpellSlots = savedSlots;
       } else {
         characterSpellSlots = {};
         for (let i = 0; i < slots.length; i++) {
@@ -3772,8 +3773,8 @@
         { name: 'Tromperie', ability: 'charisma' }
       ];
 
-      const proficiencies = c.skill_proficiencies ? JSON.parse(c.skill_proficiencies) : [];
-      const expertises = c.skill_expertises ? JSON.parse(c.skill_expertises) : [];
+      const proficiencies = parseJsonField(c.skill_proficiencies, []);
+      const expertises = parseJsonField(c.skill_expertises, []);
 
       const list = document.getElementById('skills-list');
       list.innerHTML = skillsData.map(skill => {
@@ -3878,10 +3879,21 @@
              cn.includes('paladin');
     }
 
+    // Helper pour parser les données JSONB (Supabase retourne des objets, pas des strings)
+    function parseJsonField(value, defaultValue = []) {
+      if (!value) return defaultValue;
+      if (typeof value === 'string') {
+        try { return JSON.parse(value); } catch (e) { return defaultValue; }
+      }
+      return value;
+    }
+
     function renderSpells() {
       const c = currentCharacter;
 
-      if (!c.spells || c.spells === '[]') {
+      const spells = parseJsonField(c.spells, []);
+
+      if (!spells || spells.length === 0) {
         document.getElementById('spells-list-container').style.display = 'none';
         document.getElementById('no-spells-message').style.display = 'block';
         document.getElementById('prepared-spells-counter').style.display = 'none';
@@ -3891,8 +3903,7 @@
       document.getElementById('spells-list-container').style.display = 'block';
       document.getElementById('no-spells-message').style.display = 'none';
 
-      const spells = JSON.parse(c.spells);
-      preparedSpells = c.prepared_spells ? JSON.parse(c.prepared_spells) : [];
+      preparedSpells = parseJsonField(c.prepared_spells, []);
 
       // Compteur de sorts préparés
       const needsPrep = needsSpellPreparation(c.class_name);
