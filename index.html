@@ -1931,6 +1931,199 @@
       margin-top: 0.75rem;
     }
 
+    /* Jets de sauvegarde */
+    .saving-throws-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.4rem;
+      margin-bottom: 1rem;
+    }
+    .saving-throw-item {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .saving-throw-item.proficient {
+      border-color: var(--accent-gold);
+    }
+    .saving-throw-name {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .saving-throw-item.proficient .saving-throw-name {
+      color: var(--accent-gold);
+    }
+    .saving-throw-value {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .saving-throw-item.proficient .saving-throw-value {
+      color: var(--accent-gold);
+    }
+
+    /* Sorts améliorés */
+    .spell-item-enhanced {
+      background: var(--bg-medium);
+      padding: 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 0.5rem;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .spell-item-enhanced:hover {
+      border-color: var(--accent-gold-dark);
+    }
+    .spell-item-enhanced.not-prepared {
+      opacity: 0.5;
+    }
+    .spell-item-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .spell-prepared-checkbox {
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--text-muted);
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+    .spell-prepared-checkbox.checked {
+      background: var(--accent-gold);
+      border-color: var(--accent-gold);
+      color: var(--bg-darkest);
+    }
+    .spell-prepared-checkbox.always {
+      background: var(--accent-green);
+      border-color: var(--accent-green);
+      color: white;
+      cursor: default;
+    }
+    .spell-item-name {
+      flex: 1;
+      font-weight: 500;
+    }
+    .spell-item-tags {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+    .spell-tag {
+      font-size: 0.65rem;
+      padding: 0.15rem 0.4rem;
+      border-radius: 3px;
+      background: var(--bg-light);
+      color: var(--text-secondary);
+    }
+    .spell-tag.concentration {
+      background: var(--accent-gold-dark);
+      color: white;
+    }
+    .spell-tag.ritual {
+      background: var(--accent-green);
+      color: white;
+    }
+    .spell-item-details {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.4rem;
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .spell-item-details span {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    /* Modal détail sort */
+    .spell-modal-content {
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .spell-detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1rem;
+    }
+    .spell-detail-title {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      color: var(--accent-gold);
+    }
+    .spell-detail-level {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+    .spell-detail-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      background: var(--bg-dark);
+      padding: 0.75rem;
+      border-radius: 6px;
+    }
+    .spell-detail-stat {
+      display: flex;
+      flex-direction: column;
+    }
+    .spell-detail-stat-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .spell-detail-stat-value {
+      font-size: 0.95rem;
+    }
+    .spell-detail-description {
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+    .spell-detail-damage {
+      background: var(--accent-red);
+      color: white;
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      margin-top: 1rem;
+      display: inline-block;
+    }
+
+    /* Compteur sorts préparés */
+    .prepared-spells-counter {
+      background: var(--bg-medium);
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .prepared-spells-label {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+    .prepared-spells-count {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    .prepared-spells-count.over {
+      color: var(--accent-red-light);
+    }
+
     /* Responsive mobile pour fiche personnage */
     @media (max-width: 600px) {
       .character-header { flex-direction: column; text-align: center; }
@@ -2413,6 +2606,11 @@
             <!-- Rempli par JS -->
           </div>
 
+          <div class="character-section-title">Jets de sauvegarde</div>
+          <div class="saving-throws-grid" id="saving-throws-grid">
+            <!-- Rempli par JS -->
+          </div>
+
           <div id="spellcasting-section" style="display: none;">
             <div class="character-section-title">Incantation</div>
             <div class="spellcasting-stats">
@@ -2438,6 +2636,10 @@
 
         <!-- Contenu Sorts -->
         <div id="char-tab-spells" class="character-content">
+          <div id="prepared-spells-counter" class="prepared-spells-counter" style="display: none;">
+            <span class="prepared-spells-label">Sorts préparés</span>
+            <span class="prepared-spells-count"><span id="prepared-count">0</span> / <span id="prepared-max">0</span></span>
+          </div>
           <div id="spells-list-container">
             <!-- Rempli par JS -->
           </div>
@@ -2809,6 +3011,19 @@
       <div class="modal-footer">
         <button class="btn" onclick="closeExportModal()">Annuler</button>
         <button class="btn btn-primary" onclick="confirmExport()">Exporter PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal détail sort -->
+  <div class="modal-overlay" id="spell-detail-modal">
+    <div class="modal" style="width: 450px; max-width: 95%;">
+      <div class="modal-header">
+        <h3 id="spell-modal-title">Détail du sort</h3>
+        <button class="btn btn-sm" onclick="closeSpellModal()">✕</button>
+      </div>
+      <div class="modal-body spell-modal-content" id="spell-modal-content">
+        <!-- Rempli par JS -->
       </div>
     </div>
   </div>
@@ -3318,6 +3533,9 @@
       // Abilities
       renderAbilities();
 
+      // Saving throws
+      renderSavingThrows();
+
       // Spellcasting
       if (isSpellcaster(c.class_name)) {
         document.getElementById('spellcasting-section').style.display = 'block';
@@ -3583,12 +3801,90 @@
       }).join('');
     }
 
+    // Jets de sauvegarde par classe (D&D 5e 2024)
+    function getSavingThrowProficiencies(className) {
+      const cn = className?.toLowerCase() || '';
+      if (cn.includes('mage') || cn.includes('wizard') || cn.includes('magicien')) return ['intelligence', 'wisdom'];
+      if (cn.includes('clerc') || cn.includes('cleric')) return ['wisdom', 'charisma'];
+      if (cn.includes('guerrier') || cn.includes('fighter')) return ['strength', 'constitution'];
+      if (cn.includes('roublard') || cn.includes('rogue')) return ['dexterity', 'intelligence'];
+      if (cn.includes('paladin')) return ['wisdom', 'charisma'];
+      if (cn.includes('rôdeur') || cn.includes('ranger')) return ['strength', 'dexterity'];
+      if (cn.includes('barbare') || cn.includes('barbarian')) return ['strength', 'constitution'];
+      if (cn.includes('barde') || cn.includes('bard')) return ['dexterity', 'charisma'];
+      if (cn.includes('druide') || cn.includes('druid')) return ['intelligence', 'wisdom'];
+      if (cn.includes('moine') || cn.includes('monk')) return ['strength', 'dexterity'];
+      if (cn.includes('sorcier') || cn.includes('sorcerer')) return ['constitution', 'charisma'];
+      if (cn.includes('occultiste') || cn.includes('warlock')) return ['wisdom', 'charisma'];
+      return [];
+    }
+
+    function renderSavingThrows() {
+      const c = currentCharacter;
+      const profBonus = getProficiencyBonus(c.level);
+      const proficiencies = getSavingThrowProficiencies(c.class_name);
+
+      const saves = [
+        { key: 'strength', name: 'FOR', score: c.strength },
+        { key: 'dexterity', name: 'DEX', score: c.dexterity },
+        { key: 'constitution', name: 'CON', score: c.constitution },
+        { key: 'intelligence', name: 'INT', score: c.intelligence },
+        { key: 'wisdom', name: 'SAG', score: c.wisdom },
+        { key: 'charisma', name: 'CHA', score: c.charisma }
+      ];
+
+      const grid = document.getElementById('saving-throws-grid');
+      grid.innerHTML = saves.map(s => {
+        const isProficient = proficiencies.includes(s.key);
+        const mod = getAbilityMod(s.score);
+        const bonus = isProficient ? mod + profBonus : mod;
+
+        return `
+          <div class="saving-throw-item ${isProficient ? 'proficient' : ''}">
+            <span class="saving-throw-name">${s.name}</span>
+            <span class="saving-throw-value">${formatMod(bonus)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Variable pour les sorts préparés
+    let preparedSpells = [];
+
+    function getMaxPreparedSpells(character) {
+      const cn = character.class_name?.toLowerCase() || '';
+      const level = character.level;
+      const spellMod = getSpellcastingMod(character);
+
+      // Mage, Clerc, Druide : niveau + mod caractéristique (min 1)
+      if (cn.includes('mage') || cn.includes('wizard') || cn.includes('magicien') ||
+          cn.includes('clerc') || cn.includes('cleric') ||
+          cn.includes('druide') || cn.includes('druid')) {
+        return Math.max(1, level + spellMod);
+      }
+      // Paladin, Rôdeur : niveau/2 + mod (min 1)
+      if (cn.includes('paladin') || cn.includes('rôdeur') || cn.includes('ranger')) {
+        return Math.max(1, Math.floor(level / 2) + spellMod);
+      }
+      // Autres (barde, sorcier, occultiste) : sorts connus, pas de préparation
+      return -1; // -1 = pas de système de préparation
+    }
+
+    function needsSpellPreparation(className) {
+      const cn = className?.toLowerCase() || '';
+      return cn.includes('mage') || cn.includes('wizard') || cn.includes('magicien') ||
+             cn.includes('clerc') || cn.includes('cleric') ||
+             cn.includes('druide') || cn.includes('druid') ||
+             cn.includes('paladin');
+    }
+
     function renderSpells() {
       const c = currentCharacter;
 
       if (!c.spells || c.spells === '[]') {
         document.getElementById('spells-list-container').style.display = 'none';
         document.getElementById('no-spells-message').style.display = 'block';
+        document.getElementById('prepared-spells-counter').style.display = 'none';
         return;
       }
 
@@ -3596,8 +3892,20 @@
       document.getElementById('no-spells-message').style.display = 'none';
 
       const spells = JSON.parse(c.spells);
-      const spellsByLevel = {};
+      preparedSpells = c.prepared_spells ? JSON.parse(c.prepared_spells) : [];
 
+      // Compteur de sorts préparés
+      const needsPrep = needsSpellPreparation(c.class_name);
+      const maxPrepared = getMaxPreparedSpells(c);
+
+      if (needsPrep && maxPrepared > 0) {
+        document.getElementById('prepared-spells-counter').style.display = 'flex';
+        updatePreparedCount();
+      } else {
+        document.getElementById('prepared-spells-counter').style.display = 'none';
+      }
+
+      const spellsByLevel = {};
       spells.forEach(spell => {
         const lvl = spell.level || 0;
         if (!spellsByLevel[lvl]) spellsByLevel[lvl] = [];
@@ -3606,14 +3914,12 @@
 
       let html = '';
 
-      // Cantrips
+      // Cantrips (toujours disponibles)
       if (spellsByLevel[0]) {
         html += `
           <div class="spells-section">
-            <div class="spells-level-header">Cantrips</div>
-            <div class="cantrips-list">
-              ${spellsByLevel[0].map(s => `<div class="cantrip-tag">${s.name}</div>`).join('')}
-            </div>
+            <div class="spells-level-header">Cantrips (toujours prêts)</div>
+            ${spellsByLevel[0].map(s => renderSpellItem(s, false)).join('')}
           </div>
         `;
       }
@@ -3624,21 +3930,141 @@
         html += `
           <div class="spells-section">
             <div class="spells-level-header">Niveau ${level}</div>
-            ${spellsByLevel[level].map(s => {
-              const catClass = s.category?.toLowerCase() || 'utility';
-              return `
-                <div class="spell-item">
-                  <div class="spell-category-dot ${catClass}"></div>
-                  <div class="spell-name">${s.name}</div>
-                  <div class="spell-info ${s.concentration ? 'concentration' : ''}">${s.concentration ? '● Concentration' : (s.action || '')}</div>
-                </div>
-              `;
-            }).join('')}
+            ${spellsByLevel[level].map(s => renderSpellItem(s, needsPrep)).join('')}
           </div>
         `;
       }
 
       document.getElementById('spells-list-container').innerHTML = html;
+    }
+
+    function renderSpellItem(spell, showPrepared) {
+      const isPrepared = preparedSpells.includes(spell.name);
+      const isAlwaysPrepared = spell.always_prepared;
+      const isActive = isAlwaysPrepared || isPrepared || !showPrepared;
+
+      let checkboxHtml = '';
+      if (showPrepared && spell.level > 0) {
+        if (isAlwaysPrepared) {
+          checkboxHtml = `<div class="spell-prepared-checkbox always" title="Toujours préparé">✓</div>`;
+        } else {
+          checkboxHtml = `<div class="spell-prepared-checkbox ${isPrepared ? 'checked' : ''}" onclick="event.stopPropagation(); toggleSpellPrepared('${spell.name}')">${isPrepared ? '✓' : ''}</div>`;
+        }
+      }
+
+      let tags = [];
+      if (spell.concentration) tags.push('<span class="spell-tag concentration">C</span>');
+      if (spell.ritual) tags.push('<span class="spell-tag ritual">R</span>');
+
+      let details = [];
+      if (spell.range) details.push(`<span>📏 ${spell.range}</span>`);
+      if (spell.duration) details.push(`<span>⏱ ${spell.duration}</span>`);
+      if (spell.components) details.push(`<span>🔮 ${spell.components}</span>`);
+
+      return `
+        <div class="spell-item-enhanced ${!isActive ? 'not-prepared' : ''}" onclick="openSpellModal('${encodeURIComponent(JSON.stringify(spell))}')">
+          <div class="spell-item-header">
+            ${checkboxHtml}
+            <span class="spell-item-name">${spell.name}</span>
+            <div class="spell-item-tags">${tags.join('')}</div>
+          </div>
+          ${details.length > 0 ? `<div class="spell-item-details">${details.join('')}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function updatePreparedCount() {
+      const c = currentCharacter;
+      const maxPrepared = getMaxPreparedSpells(c);
+      const currentPrepared = preparedSpells.length;
+
+      document.getElementById('prepared-count').textContent = currentPrepared;
+      document.getElementById('prepared-max').textContent = maxPrepared;
+
+      const countEl = document.querySelector('.prepared-spells-count');
+      if (currentPrepared > maxPrepared) {
+        countEl.classList.add('over');
+      } else {
+        countEl.classList.remove('over');
+      }
+    }
+
+    async function toggleSpellPrepared(spellName) {
+      const index = preparedSpells.indexOf(spellName);
+      if (index > -1) {
+        preparedSpells.splice(index, 1);
+      } else {
+        preparedSpells.push(spellName);
+      }
+
+      // Sauvegarder
+      const { error } = await db
+        .from('characters')
+        .update({ prepared_spells: JSON.stringify(preparedSpells) })
+        .eq('id', currentCharacter.id);
+
+      if (error) {
+        console.error('Erreur sauvegarde sorts préparés:', error);
+      }
+
+      currentCharacter.prepared_spells = JSON.stringify(preparedSpells);
+      renderSpells();
+    }
+
+    function openSpellModal(spellJson) {
+      const spell = JSON.parse(decodeURIComponent(spellJson));
+
+      document.getElementById('spell-modal-title').textContent = spell.name;
+
+      const levelText = spell.level === 0 ? 'Cantrip' : `Sort de niveau ${spell.level}`;
+
+      let statsHtml = `
+        <div class="spell-detail-stat">
+          <span class="spell-detail-stat-label">Temps d'incantation</span>
+          <span class="spell-detail-stat-value">${spell.action || 'Action'}</span>
+        </div>
+        <div class="spell-detail-stat">
+          <span class="spell-detail-stat-label">Portée</span>
+          <span class="spell-detail-stat-value">${spell.range || 'Contact'}</span>
+        </div>
+        <div class="spell-detail-stat">
+          <span class="spell-detail-stat-label">Composantes</span>
+          <span class="spell-detail-stat-value">${spell.components || 'V, S'}</span>
+        </div>
+        <div class="spell-detail-stat">
+          <span class="spell-detail-stat-label">Durée</span>
+          <span class="spell-detail-stat-value">${spell.duration || 'Instantanée'}</span>
+        </div>
+      `;
+
+      let contentHtml = `
+        <div class="spell-detail-header">
+          <div>
+            <div class="spell-detail-title">${spell.name}</div>
+            <div class="spell-detail-level">${levelText}${spell.concentration ? ' · Concentration' : ''}${spell.ritual ? ' · Rituel' : ''}</div>
+          </div>
+        </div>
+        <div class="spell-detail-stats">${statsHtml}</div>
+      `;
+
+      if (spell.description) {
+        contentHtml += `<div class="spell-detail-description">${spell.description}</div>`;
+      }
+
+      if (spell.damage) {
+        contentHtml += `<div class="spell-detail-damage">🎯 Dégâts : ${spell.damage}</div>`;
+      }
+
+      if (spell.material) {
+        contentHtml += `<div style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);"><strong>Matériel :</strong> ${spell.material}</div>`;
+      }
+
+      document.getElementById('spell-modal-content').innerHTML = contentHtml;
+      document.getElementById('spell-detail-modal').classList.add('active');
+    }
+
+    function closeSpellModal() {
+      document.getElementById('spell-detail-modal').classList.remove('active');
     }
 
     function switchCharacterTab(tabName) {

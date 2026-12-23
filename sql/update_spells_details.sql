@@ -1,0 +1,31 @@
+-- Ajouter la colonne prepared_spells
+ALTER TABLE characters ADD COLUMN IF NOT EXISTS prepared_spells JSONB DEFAULT '[]'::jsonb;
+
+-- Mettre à jour les sorts d'Aranis avec les détails complets
+UPDATE characters
+SET spells = '[
+  {"name": "Main du mage", "level": 0, "action": "Action", "category": "utility", "range": "9 m", "components": "V, S", "duration": "1 minute", "description": "Une main spectrale apparaît à portée. Vous pouvez l''utiliser pour manipuler un objet, ouvrir une porte, ranger un objet, ou verser le contenu d''une fiole."},
+  {"name": "Poigne électrique", "level": 0, "action": "Action", "category": "attack", "range": "Contact", "components": "V, S", "duration": "Instantanée", "damage": "2d8 foudre", "description": "Vous tentez de choquer une créature. Faites une attaque de sort au corps à corps. En cas de réussite, la cible subit 2d8 dégâts de foudre et ne peut pas utiliser de réaction jusqu''au début de son prochain tour."},
+  {"name": "Prestidigitation", "level": 0, "action": "Action", "category": "utility", "range": "3 m", "components": "V, S", "duration": "Jusqu''à 1 heure", "description": "Petit tour de magie : effets sensoriels mineurs, allumer/éteindre une flamme, nettoyer, réchauffer, marquer un objet, créer un petit symbole lumineux."},
+  {"name": "Rayon de givre", "level": 0, "action": "Action", "category": "attack", "range": "18 m", "components": "V, S", "duration": "Instantanée", "damage": "2d8 froid", "description": "Un rayon glacial fuse vers une créature à portée. Faites une attaque de sort à distance. En cas de réussite, la cible subit 2d8 dégâts de froid et sa vitesse est réduite de 3 m jusqu''au début de votre prochain tour."},
+  {"name": "Bouclier", "level": 1, "action": "Réaction", "category": "defense", "range": "Personnel", "components": "V, S", "duration": "1 round", "description": "Une barrière de force invisible vous protège. Jusqu''au début de votre prochain tour, vous gagnez +5 à la CA, y compris contre l''attaque qui a déclenché le sort."},
+  {"name": "Graisse", "level": 1, "action": "Action", "category": "utility", "range": "18 m", "components": "V, S, M", "material": "Un peu de couenne de porc ou de beurre", "duration": "1 minute", "description": "Une graisse glissante recouvre le sol dans un carré de 3 m de côté. Chaque créature dans la zone doit réussir un jet de sauvegarde de Dextérité ou tomber à terre."},
+  {"name": "Image silencieuse", "level": 1, "action": "Action", "category": "utility", "range": "18 m", "components": "V, S, M", "material": "Un peu de laine", "duration": "10 minutes", "concentration": true, "description": "Vous créez l''image d''un objet, d''une créature ou d''un phénomène visible qui ne dépasse pas un cube de 4,5 m de côté. L''image est purement visuelle."},
+  {"name": "Mains brûlantes", "level": 1, "action": "Action", "category": "attack", "range": "Personnel (cône de 4,5 m)", "components": "V, S", "duration": "Instantanée", "damage": "3d6 feu", "description": "Un jet de flammes surgit de vos doigts tendus. Chaque créature dans un cône de 4,5 m doit faire un jet de sauvegarde de Dextérité, subissant 3d6 dégâts de feu en cas d''échec."},
+  {"name": "Nappe de brouillard", "level": 1, "action": "Action", "category": "utility", "range": "36 m", "components": "V, S", "duration": "1 heure", "concentration": true, "description": "Vous créez une sphère de brouillard de 6 m de rayon centrée sur un point à portée. La zone est fortement obscurcie."},
+  {"name": "Projectile magique", "level": 1, "action": "Action", "category": "attack", "range": "36 m", "components": "V, S", "duration": "Instantanée", "damage": "3×1d4+1 force", "description": "Vous créez trois projectiles lumineux qui frappent automatiquement leurs cibles. Chaque projectile inflige 1d4+1 dégâts de force."},
+  {"name": "Sommeil", "level": 1, "action": "Action", "category": "utility", "range": "27 m", "components": "V, S, M", "material": "Une pincée de sable fin", "duration": "1 minute", "description": "Vous envoyez des créatures dans un sommeil magique. Lancez 5d8 : c''est le total de points de vie de créatures que ce sort peut affecter."},
+  {"name": "Vague tonnante", "level": 1, "action": "Action", "category": "attack", "range": "Personnel (cube de 4,5 m)", "components": "V, S", "duration": "Instantanée", "damage": "2d8 tonnerre", "description": "Une vague de force tonnante émane de vous. Chaque créature dans un cube de 4,5 m doit faire un jet de sauvegarde de Constitution, subissant 2d8 dégâts de tonnerre en cas d''échec et étant repoussée de 3 m."},
+  {"name": "Déblocage", "level": 2, "action": "Action", "category": "utility", "range": "18 m", "components": "V", "duration": "Instantanée", "description": "Choisissez un objet visible à portée. L''objet peut être une porte, un coffre, un cadenas, ou tout autre objet qui contient un mécanisme de fermeture mundain. Une cible verrouillée s''ouvre."},
+  {"name": "Foulée brumeuse", "level": 2, "action": "Action bonus", "category": "utility", "range": "Personnel", "components": "V", "duration": "Instantanée", "description": "Brièvement enveloppé de brume argentée, vous vous téléportez jusqu''à 9 m vers un espace inoccupé que vous pouvez voir."},
+  {"name": "Prière de guérison", "level": 2, "action": "10 minutes", "category": "heal", "range": "9 m", "components": "V", "duration": "Instantanée", "description": "Jusqu''à six créatures de votre choix que vous pouvez voir à portée récupèrent chacune 2d8 points de vie."},
+  {"name": "Toile d''araignée", "level": 2, "action": "Action", "category": "utility", "range": "18 m", "components": "V, S, M", "material": "Un peu de toile d''araignée", "duration": "1 heure", "concentration": true, "description": "Vous invoquez une masse de toiles d''araignées épaisses et collantes. Les toiles remplissent un cube de 6 m à partir d''un point à portée. Les créatures prises dedans sont entravées."}
+]'::jsonb,
+prepared_spells = '["Bouclier", "Projectile magique", "Mains brûlantes", "Foulée brumeuse", "Toile d''araignée"]'::jsonb
+WHERE name = 'Aranis';
+
+-- Vérification
+SELECT name, class_name, level,
+       jsonb_array_length(spells) as nb_sorts,
+       jsonb_array_length(prepared_spells) as nb_prepares
+FROM characters WHERE name = 'Aranis';
