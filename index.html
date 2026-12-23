@@ -2249,6 +2249,39 @@
     .levelup-box { background: var(--bg-dark); border: 1px solid var(--accent-gold-dark); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; }
     .levelup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 
+    /* Priorité 4 : vue globale, attaque sournoise, lecture seule */
+    .global-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 1rem; }
+    .global-card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; width: 100%; text-align: left; font: inherit; color: var(--text-primary); background: var(--bg-medium); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; }
+    button.global-card { cursor: pointer; }
+    button.global-card:hover, button.global-card:focus-visible { border-color: var(--accent-gold); outline: none; }
+    .global-card-name { font-family: var(--font-display); font-size: 1.25rem; color: var(--accent-gold); overflow-wrap: anywhere; }
+    .global-card-class { color: var(--text-secondary); margin-bottom: 0.75rem; }
+    .global-hp { display: flex; justify-content: space-between; }
+    .hp-text { color: var(--accent-green-light); }
+    .hp-text.damaged { color: var(--accent-gold); }
+    .hp-text.critical { color: var(--accent-red-light); }
+    .global-hp-bar { height: 8px; border-radius: 4px; background: var(--bg-darkest); overflow: hidden; margin: 0.3rem 0 0.75rem; }
+    .global-hp-bar div { height: 100%; background: var(--accent-green-light); }
+    .global-hp-bar .damaged { background: var(--accent-gold); }
+    .global-hp-bar .critical { background: var(--accent-red-light); }
+    .global-stats { display: flex; justify-content: space-between; gap: 0.5rem; }
+    .global-stat { display: flex; flex-direction: column; align-items: center; }
+    .global-stat span { font-size: 0.8rem; color: var(--text-secondary); }
+    .global-stat strong { font-size: 1.15rem; }
+    .global-slots { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin-top: 0.75rem; font-size: 0.9rem; color: var(--text-secondary); }
+    .global-slot strong { color: var(--text-primary); }
+    .global-concentration { margin-top: 0.75rem; color: var(--accent-gold); }
+    .sneak-dice { font-size: 1.4rem; color: var(--accent-gold); }
+    .sneak-dice.spent { opacity: 0.45; text-decoration: line-through; }
+    .sneak-option { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0; cursor: pointer; }
+    .sneak-option input { margin-top: 0.3rem; }
+    .sneak-option.blocked { opacity: 0.45; cursor: default; }
+    .read-only-banner { display: none; text-align: center; padding: 0.4rem; margin-bottom: 0.75rem; color: var(--text-secondary); border: 1px dashed var(--border-color); border-radius: 8px; }
+    .sheet-read-only .read-only-banner { display: block; }
+    .sheet-read-only #character-sheet :is(.btn-primary, .add-weapon-btn, .rest-row, .levelup-row, .stepper button, .btn-end, .sheet-card-head .btn),
+    .sheet-read-only #spell-modal-footer { display: none !important; }
+    .sheet-read-only #character-sheet :is(.spell-slot-dot, .spell-prepared-checkbox, .weapon-item, .hp-value, .sneak-option) { pointer-events: none; }
+
     /* Responsive mobile pour fiche personnage */
     @media (max-width: 600px) {
       .character-header { flex-direction: column; text-align: center; }
@@ -2664,12 +2697,12 @@
     <div id="characters-global" class="view-content" style="display: none; padding: 2rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
         <h2 style="color: var(--accent-gold);">🏰 Vue globale des personnages</h2>
-        <button class="btn" id="btn-back-global" onclick="backToCharactersChoice()">← Retour</button>
+        <div style="display: flex; gap: 0.5rem;">
+          <button class="btn" onclick="loadCharactersGlobal()" aria-label="Actualiser">↻</button>
+          <button class="btn" id="btn-back-global" onclick="backToCharactersChoice()">← Retour</button>
+        </div>
       </div>
-      <div class="placeholder-message" style="text-align: center; padding: 3rem; background: var(--bg-medium); border-radius: 8px; border: 1px dashed var(--border-color);">
-        <p style="font-size: 1.2rem; color: var(--text-secondary);">🚧 Construction de la page en cours...</p>
-        <p style="color: var(--text-muted); margin-top: 1rem;">Cette page affichera bientôt la liste de tous les personnages.</p>
-      </div>
+      <div id="global-characters-list" class="global-grid"><!-- Rempli par JS --></div>
     </div>
 
     <!-- Vue individuelle - Fiche personnage -->
@@ -2725,6 +2758,8 @@
           <span class="spell-name" id="concentration-spell-name">-</span>
           <button class="btn-end" onclick="endConcentration()">Terminer</button>
         </div>
+
+        <div class="read-only-banner">👁 Consultation en lecture seule</div>
 
         <!-- Onglets -->
         <div class="character-tabs">
@@ -2791,6 +2826,16 @@
             <!-- Rempli par JS -->
           </div>
           <button class="add-weapon-btn" onclick="showAddWeaponModal()">+ Ajouter une arme</button>
+
+          <div id="sneak-section" style="display: none; margin-top: 1rem;">
+            <div class="character-section-title">Attaque sournoise</div>
+            <div id="sneak-content"><!-- Rempli par JS --></div>
+          </div>
+
+          <div id="resources-section" style="display: none; margin-top: 1rem;">
+            <div class="character-section-title">Ressources</div>
+            <div id="resources-list"><!-- Rempli par JS --></div>
+          </div>
         </div>
 
         <!-- Contenu Sorts -->
@@ -3361,6 +3406,21 @@
     </div>
   </div>
 
+  <!-- Modal Restauration magique -->
+  <div class="modal-overlay" id="slot-recovery-modal">
+    <div class="modal" style="width: 420px; max-width: 95%;">
+      <div class="modal-header">
+        <h3>Restauration magique</h3>
+        <button class="btn btn-sm" onclick="closeSheetModal('slot-recovery-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="slot-recovery-body"></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeSheetModal('slot-recovery-modal')">Annuler</button>
+        <button class="btn btn-primary" id="slot-recovery-confirm" onclick="confirmSlotRecovery()">Récupérer</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal montée de niveau -->
   <div class="modal-overlay" id="levelup-modal">
     <div class="modal" style="width: 520px; max-width: 95%;">
@@ -3631,6 +3691,10 @@
     }
 
     function cleanupRealtimeSubscriptions() {
+      if (charactersChannel) {
+        db.removeChannel(charactersChannel);
+        charactersChannel = null;
+      }
       if (realtimeChannel) {
         db.removeChannel(realtimeChannel);
         realtimeChannel = null;
@@ -3896,10 +3960,17 @@
       if (btnBackGlobal) {
         btnBackGlobal.style.display = currentUser.role === 'mj' ? 'none' : 'inline-flex';
       }
+      setSheetReadOnly(false);
+      loadCharactersGlobal();
+      subscribeToCharacters();
     }
 
     // ========== FICHE PERSONNAGE ==========
     let currentCharacter = null;
+    let sheetReadOnly = false; // true quand le MJ ou l'admin consulte la fiche d'un joueur
+    let globalCharacters = [];
+    let charactersChannel = null;
+    let charactersReloadTimer = null;
     let characterSpellSlots = {}; // {level: {used: n, max: m}}
 
     async function showMyCharacter() {
@@ -3907,6 +3978,7 @@
       document.getElementById('characters-global').style.display = 'none';
       document.getElementById('characters-individual').style.display = 'block';
 
+      setSheetReadOnly(false);
       await loadMyCharacter();
     }
 
@@ -3927,7 +3999,13 @@
         return;
       }
 
+      displayCharacter(character);
+    }
+
+    function displayCharacter(character) {
       currentCharacter = character;
+      sneakChoices = [];
+      sneakUsed = false;
       characterSpellSlots = {}; // Reset pour le nouveau personnage
       document.getElementById('inventory-search').value = '';
       document.getElementById('no-character-message').style.display = 'none';
@@ -3993,6 +4071,8 @@
       renderInventory();
       renderHitDice();
       renderLevelUpButtons();
+      renderResources();
+      renderSneakAttack();
     }
 
     function getAbilityMod(score) {
@@ -4120,17 +4200,12 @@
 
       // Initialiser characterSpellSlots SEULEMENT si vide ou si forceInit
       if (forceInit || Object.keys(characterSpellSlots).length === 0) {
+        // Le maximum vient toujours du niveau ; seul le nombre dépensé est lu en base
         const savedSlots = parseJsonField(c.spell_slots_used, {});
-        if (savedSlots && Object.keys(savedSlots).length > 0) {
-          characterSpellSlots = savedSlots;
-        } else {
-          characterSpellSlots = {};
-          for (let i = 0; i < slots.length; i++) {
-            if (slots[i] > 0) {
-              characterSpellSlots[i + 1] = { used: 0, max: slots[i] };
-            }
-          }
-        }
+        characterSpellSlots = {};
+        slots.forEach((max, i) => {
+          if (max > 0) characterSpellSlots[i + 1] = { used: Math.min(max, savedSlots[i + 1]?.used || 0), max };
+        });
       }
 
       const container = document.getElementById('spell-slots-container');
@@ -4163,6 +4238,7 @@
     }
 
     async function toggleSpellSlot(level, index) {
+      if (sheetReadOnly) return;
       if (!characterSpellSlots[level]) return;
 
       const slot = characterSpellSlots[level];
@@ -4188,10 +4264,7 @@
     async function saveSpellSlots() {
       if (!currentCharacter) return;
 
-      const { error } = await db
-        .from('characters')
-        .update({ spell_slots_used: characterSpellSlots })
-        .eq('id', currentCharacter.id);
+      const { error } = await updateCharacterRow({ spell_slots_used: characterSpellSlots });
 
       if (error) {
         console.error('Erreur sauvegarde emplacements:', error);
@@ -4456,6 +4529,7 @@
     }
 
     async function toggleSpellPrepared(spellName) {
+      if (sheetReadOnly) return;
       const index = preparedSpells.indexOf(spellName);
       if (index > -1) {
         preparedSpells.splice(index, 1);
@@ -4464,10 +4538,7 @@
       }
 
       // Sauvegarder
-      const { error } = await db
-        .from('characters')
-        .update({ prepared_spells: preparedSpells })
-        .eq('id', currentCharacter.id);
+      const { error } = await updateCharacterRow({ prepared_spells: preparedSpells });
 
       if (error) {
         console.error('Erreur sauvegarde sorts préparés:', error);
@@ -4551,6 +4622,7 @@
     }
 
     function editCurrentSpell() {
+      if (sheetReadOnly) return;
       if (currentSpellIndex < 0 || !allSpells[currentSpellIndex]) return;
 
       const editIndex = currentSpellIndex; // closeSpellModal() remet l'index à -1
@@ -4607,10 +4679,7 @@
       const newPrepared = parseJsonField(currentCharacter.prepared_spells, []).map(n => n === oldName ? name : n);
 
       // Sauvegarder
-      const { error } = await db
-        .from('characters')
-        .update({ spells: currentSpells, prepared_spells: newPrepared })
-        .eq('id', currentCharacter.id);
+      const { error } = await updateCharacterRow({ spells: currentSpells, prepared_spells: newPrepared });
 
       if (error) {
         showToast('Erreur lors de la modification', 'error');
@@ -4629,6 +4698,7 @@
     }
 
     function confirmDeleteSpell() {
+      if (sheetReadOnly) return;
       if (currentSpellIndex < 0 || !allSpells[currentSpellIndex]) return;
 
       const spell = allSpells[currentSpellIndex];
@@ -4645,10 +4715,7 @@
       const newPrepared = parseJsonField(currentCharacter.prepared_spells, []).filter(n => n !== deletedName);
 
       // Sauvegarder
-      const { error } = await db
-        .from('characters')
-        .update({ spells: currentSpells, prepared_spells: newPrepared })
-        .eq('id', currentCharacter.id);
+      const { error } = await updateCharacterRow({ spells: currentSpells, prepared_spells: newPrepared });
 
       if (error) {
         showToast('Erreur lors de la suppression', 'error');
@@ -4670,6 +4737,7 @@
     }
 
     function showAddSpellModal() {
+      if (sheetReadOnly) return;
       // Réinitialiser le formulaire
       document.getElementById('new-spell-name').value = '';
       document.getElementById('new-spell-level').value = '1';
@@ -4716,10 +4784,7 @@
       const currentSpells = [...parseJsonField(currentCharacter.spells, []), newSpell];
 
       // Sauvegarder
-      const { error } = await db
-        .from('characters')
-        .update({ spells: currentSpells })
-        .eq('id', currentCharacter.id);
+      const { error } = await updateCharacterRow({ spells: currentSpells });
 
       if (error) {
         showToast('Erreur lors de l\'ajout du sort', 'error');
@@ -4790,6 +4855,7 @@
     }
 
     function editWeapon(index) {
+      if (sheetReadOnly) return;
       const weapon = allWeapons[index];
       if (!weapon) return;
 
@@ -4824,6 +4890,7 @@
     }
 
     function showAddWeaponModal() {
+      if (sheetReadOnly) return;
       document.getElementById('new-weapon-name').value = '';
       document.getElementById('new-weapon-type').value = 'melee';
       document.getElementById('new-weapon-damage').value = '';
@@ -4943,6 +5010,7 @@
     }
 
     async function concentrateOnCurrentSpell() {
+      if (sheetReadOnly) return;
       const spell = allSpells[currentSpellIndex];
       if (!spell) return;
       if (concentrationSpell && concentrationSpell !== spell.name &&
@@ -4952,6 +5020,7 @@
     }
 
     async function endConcentration() {
+      if (sheetReadOnly) return;
       const spellName = concentrationSpell;
       if (!await saveCharacterFields({ concentration_spell: null })) return;
       renderConcentration();
@@ -4976,7 +5045,7 @@
     // Enregistre puis met à jour l'état local. Retourne false (avec message) en cas d'échec.
     async function saveCharacterFields(fields) {
       if (!currentCharacter) return false;
-      const { error } = await db.from('characters').update(fields).eq('id', currentCharacter.id);
+      const { error } = await updateCharacterRow(fields);
       if (error) {
         console.error('Erreur sauvegarde personnage:', error);
         const missing = error.code === 'PGRST204' || error.code === '42703';
@@ -5165,14 +5234,16 @@
     }
 
     async function changeFeatureUse(i, delta) {
+      if (sheetReadOnly) return;
       const f = getAllFeatures()[i];
       if (!f) return;
       const uses = { ...parseJsonField(currentCharacter.feature_uses, {}) };
       uses[f.key] = Math.min(f.max, Math.max(0, (uses[f.key] || 0) + delta));
-      if (await saveCharacterFields({ feature_uses: uses })) renderFeatures();
+      if (await saveCharacterFields({ feature_uses: uses })) { renderFeatures(); renderResources(); }
     }
 
     function showFeatureModal(index = -1) {
+      if (sheetReadOnly) return;
       editingIndex = index;
       const f = index >= 0 ? parseJsonField(currentCharacter.features, [])[index] : {};
       document.getElementById('feature-modal-title').textContent = index >= 0 ? 'Modifier la capacité' : 'Ajouter une capacité';
@@ -5201,6 +5272,7 @@
       if (!await saveCharacterFields({ features: list })) return;
       closeSheetModal('feature-modal');
       renderFeatures();
+      renderResources();
       showToast(`Capacité "${name}" enregistrée`, 'success');
     }
 
@@ -5211,6 +5283,7 @@
       if (!await saveCharacterFields({ features: list.filter((_, i) => i !== index) })) return;
       closeSheetModal('feature-modal');
       renderFeatures();
+      renderResources();
     }
 
     // ---------- Équipement ----------
@@ -5246,12 +5319,14 @@
     }
 
     async function changeItemQty(index, delta) {
+      if (sheetReadOnly) return;
       const items = parseJsonField(currentCharacter.inventory, [])
         .map((it, i) => i === index ? { ...it, qty: Math.max(0, (Number(it.qty) || 0) + delta) } : it);
       if (await saveCharacterFields({ inventory: items })) renderInventory();
     }
 
     function showItemModal(index = -1) {
+      if (sheetReadOnly) return;
       editingIndex = index;
       const it = index >= 0 ? parseJsonField(currentCharacter.inventory, [])[index] : { qty: 1 };
       document.getElementById('item-modal-title').textContent = index >= 0 ? "Modifier l'objet" : 'Ajouter un objet';
@@ -5299,6 +5374,7 @@
     }
 
     function showShortRestModal() {
+      if (sheetReadOnly) return;
       const c = currentCharacter;
       document.getElementById('short-rest-info').textContent =
         `${getHitDiceLeft()} d${getHitDie(c.class_name)} disponibles. Votre Constitution (${formatMod(getAbilityMod(c.constitution))}) est ajoutée à chaque dé.`;
@@ -5340,6 +5416,7 @@
     }
 
     function showLevelUpModal() {
+      if (sheetReadOnly) return;
       const c = currentCharacter;
       const next = c.level + 1;
       if (next > 20) return;
@@ -5451,6 +5528,7 @@
     }
 
     async function undoLevelUp() {
+      if (sheetReadOnly) return;
       const c = currentCharacter;
       const u = parseJsonField(c.last_level_up, null);
       if (!u || u.to !== c.level || !confirm(`Revenir au niveau ${u.from} ?`)) return;
@@ -5467,6 +5545,254 @@
       if (!await saveCharacterFields(fields)) return;
       renderCharacterSheet();
       showToast(`Retour au niveau ${u.from}`, 'info');
+    }
+
+    // ========== PRIORITÉ 4 : VUE GLOBALE, RESSOURCES, ATTAQUE SOURNOISE ==========
+    function setSheetReadOnly(value) {
+      sheetReadOnly = value;
+      document.body.classList.toggle('sheet-read-only', value);
+    }
+
+    // Seul point d'écriture de la fiche : refuse tout en lecture seule
+    async function updateCharacterRow(fields) {
+      if (sheetReadOnly) return { error: { message: 'Fiche en lecture seule' } };
+      return db.from('characters').update(fields).eq('id', currentCharacter.id);
+    }
+
+    function escapeAttr(text) { return escapeHtml(text).replace(/"/g, '&quot;'); }
+
+    function canOpenSheet(c) {
+      return ['mj', 'admin'].includes(currentUser.role) || c.user_id === currentUser.id;
+    }
+
+    async function loadCharactersGlobal() {
+      const { data, error } = await db.from('characters').select('*').order('name');
+      const list = document.getElementById('global-characters-list');
+      if (error) {
+        console.error('Erreur chargement personnages:', error);
+        list.innerHTML = '<p class="sheet-empty">Impossible de charger les personnages. Réessayez avec ↻.</p>';
+        return;
+      }
+      globalCharacters = data || [];
+      renderCharactersGlobal();
+
+      // Fiche ouverte en lecture seule : la rafraîchir aussi
+      if (sheetReadOnly && currentCharacter && document.getElementById('characters-individual').style.display !== 'none') {
+        const fresh = globalCharacters.find(c => c.id === currentCharacter.id);
+        if (fresh) { currentCharacter = fresh; renderCharacterSheet(); }
+      }
+    }
+
+    function getPassivePerception(c) {
+      const prof = parseJsonField(c.skill_proficiencies, []).includes('Perception');
+      const expert = parseJsonField(c.skill_expertises, []).includes('Perception');
+      return 10 + getAbilityMod(c.wisdom) + (expert ? 2 : prof ? 1 : 0) * getProficiencyBonus(c.level);
+    }
+
+    function renderCharactersGlobal() {
+      const list = document.getElementById('global-characters-list');
+      if (globalCharacters.length === 0) {
+        list.innerHTML = '<p class="sheet-empty">Aucun personnage enregistré.</p>';
+        return;
+      }
+      list.innerHTML = globalCharacters.map((c, i) => {
+        const ratio = c.hp_max > 0 ? Math.max(0, Math.min(1, c.hp_current / c.hp_max)) : 0;
+        const state = ratio <= 0.25 ? 'critical' : ratio < 1 ? 'damaged' : '';
+        const caster = isSpellcaster(c.class_name);
+        let slots = '';
+        if (caster) {
+          const used = parseJsonField(c.spell_slots_used, {});
+          slots = getSpellSlotsTable(c.level, isHalfCaster(c.class_name))
+            .map((max, l) => max > 0 ? `<span class="global-slot">N${l + 1} <strong>${Math.max(0, max - (used[l + 1]?.used || 0))}/${max}</strong></span>` : '').join('');
+        }
+        const stat = (label, value) => `<div class="global-stat"><span>${label}</span><strong>${value}</strong></div>`;
+        const open = canOpenSheet(c);
+        return `
+          <${open ? 'button' : 'div'} class="global-card" ${open ? `onclick="openCharacterFromGlobal(${i})"` : ''}>
+            <div class="global-card-name">${escapeHtml(c.name || 'Sans nom')}</div>
+            <div class="global-card-class">${escapeHtml(c.class_name)}${c.subclass ? ` (${escapeHtml(c.subclass)})` : ''} · Niveau ${c.level}</div>
+            <div class="global-hp"><span>PV</span><strong class="hp-text ${state}">${c.hp_current}/${c.hp_max}</strong></div>
+            <div class="global-hp-bar"><div class="${state}" style="width: ${Math.round(ratio * 100)}%;"></div></div>
+            <div class="global-stats">
+              ${stat('CA', c.armor_class ?? '-')}
+              ${stat('Init.', formatMod(getAbilityMod(c.dexterity)))}
+              ${stat('Perc. passive', getPassivePerception(c))}
+              ${caster ? stat('DD sorts', 8 + getSpellcastingMod(c) + getProficiencyBonus(c.level)) : ''}
+            </div>
+            ${slots ? `<div class="global-slots">${slots}</div>` : ''}
+            ${c.concentration_spell ? `<div class="global-concentration">🎯 ${escapeHtml(c.concentration_spell)}</div>` : ''}
+          </${open ? 'button' : 'div'}>`;
+      }).join('');
+    }
+
+    function openCharacterFromGlobal(index) {
+      const c = globalCharacters[index];
+      if (!c || !canOpenSheet(c)) return;
+      if (c.user_id === currentUser.id) return showMyCharacter(); // sa propre fiche reste modifiable
+      setSheetReadOnly(true);
+      document.getElementById('characters-choice').style.display = 'none';
+      document.getElementById('characters-global').style.display = 'none';
+      document.getElementById('characters-individual').style.display = 'block';
+      displayCharacter(c);
+      switchCharacterTab('stats');
+    }
+
+    // Canal séparé : s'il échoue, la synchronisation des autres pages n'est pas touchée
+    function subscribeToCharacters() {
+      if (charactersChannel) return;
+      charactersChannel = db.channel('characters-changes')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'characters' }, () => {
+          clearTimeout(charactersReloadTimer);
+          charactersReloadTimer = setTimeout(loadCharactersGlobal, 300);
+        })
+        .subscribe();
+    }
+
+    // ---------- Ressources de classe (onglet Combat) ----------
+    function renderResources() {
+      const uses = parseJsonField(currentCharacter.feature_uses, {});
+      const rows = getAllFeatures().map((f, i) => ({ f, i })).filter(({ f }) => f.max > 0);
+      document.getElementById('resources-section').style.display = rows.length ? '' : 'none';
+      document.getElementById('resources-list').innerHTML = rows.map(({ f, i }) => {
+        const left = Math.max(0, f.max - (uses[f.key] || 0));
+        const name = escapeAttr(f.name);
+        const recovery = f.key === 'auto:Restauration magique' && !sheetReadOnly
+          ? `<button class="btn btn-sm btn-primary" ${left === 0 ? 'disabled' : ''} onclick="showSlotRecoveryModal()">Utiliser</button>` : '';
+        return `
+          <div class="sheet-card sheet-card-head">
+            <span class="sheet-card-title">${escapeHtml(f.name)}</span>
+            ${recovery}
+            <div class="stepper">
+              ${f.max > 10 ? `<button aria-label="${name} : dépenser 5" ${left < 5 ? 'disabled' : ''} onclick="changeFeatureUse(${i}, 5)">−5</button>` : ''}
+              <button aria-label="${name} : dépenser" ${left === 0 ? 'disabled' : ''} onclick="changeFeatureUse(${i}, 1)">−</button>
+              <span class="stepper-value">${left}/${f.max}</span>
+              <button aria-label="${name} : récupérer" ${left === f.max ? 'disabled' : ''} onclick="changeFeatureUse(${i}, -1)">+</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Restauration magique : niveaux cumulés <= moitié du niveau (arrondie au supérieur), niveau 5 maximum
+    let slotRecovery = {};
+    function getRecoveryBudget() { return Math.ceil(currentCharacter.level / 2); }
+
+    function showSlotRecoveryModal() {
+      if (sheetReadOnly) return;
+      slotRecovery = {};
+      renderSlotRecovery();
+      document.getElementById('slot-recovery-modal').classList.add('active');
+    }
+
+    function renderSlotRecovery() {
+      const budget = getRecoveryBudget();
+      const spent = Object.entries(slotRecovery).reduce((sum, [l, n]) => sum + l * n, 0);
+      const rows = Object.entries(characterSpellSlots).filter(([l, s]) => Number(l) <= 5 && s.used > 0);
+      document.getElementById('slot-recovery-body').innerHTML = `
+        <p style="margin-bottom: 1rem;">À la fin d'un repos court. Niveaux récupérés : <strong>${spent}/${budget}</strong></p>
+        ${rows.length === 0 ? '<p class="sheet-empty">Aucun emplacement dépensé à récupérer.</p>' : rows.map(([l, s]) => {
+          const n = slotRecovery[l] || 0;
+          return `
+            <div class="sheet-card sheet-card-head">
+              <span class="sheet-card-title">Niveau ${l} <span class="sheet-card-tag">(${s.used} dépensé${s.used > 1 ? 's' : ''})</span></span>
+              <div class="stepper">
+                <button aria-label="Niveau ${l} : moins" ${n === 0 ? 'disabled' : ''} onclick="changeSlotRecovery(${l}, -1)">−</button>
+                <span class="stepper-value">${n}</span>
+                <button aria-label="Niveau ${l} : plus" ${n >= s.used || spent + Number(l) > budget ? 'disabled' : ''} onclick="changeSlotRecovery(${l}, 1)">+</button>
+              </div>
+            </div>`;
+        }).join('')}`;
+      document.getElementById('slot-recovery-confirm').disabled = spent === 0;
+    }
+
+    function changeSlotRecovery(level, delta) {
+      slotRecovery[level] = Math.max(0, (slotRecovery[level] || 0) + delta);
+      renderSlotRecovery();
+    }
+
+    async function confirmSlotRecovery() {
+      const slots = {};
+      for (const l in characterSpellSlots) {
+        slots[l] = { ...characterSpellSlots[l], used: Math.max(0, characterSpellSlots[l].used - (slotRecovery[l] || 0)) };
+      }
+      const uses = { ...parseJsonField(currentCharacter.feature_uses, {}), 'auto:Restauration magique': 1 };
+      if (!await saveCharacterFields({ spell_slots_used: slots, feature_uses: uses })) return;
+      closeSheetModal('slot-recovery-modal');
+      renderCharacterSheet();
+      showToast('Emplacements récupérés', 'success');
+    }
+
+    // ---------- Attaque sournoise (roublard) ----------
+    // [nom, coût en dés, niveau requis, effet, sauvegarde]
+    const CUNNING_STRIKES = [
+      ['Poison', 1, 5, "Empoisonné 1 minute, nouvelle sauvegarde à chaque tour. Demande un kit d'empoisonneur.", 'Constitution'],
+      ['Croc-en-jambe', 1, 5, 'Cible de taille G ou moins : à terre.', 'Dextérité'],
+      ['Repli', 1, 5, "Déplacement de la moitié de la vitesse, sans attaque d'opportunité."],
+      ['Hébéter', 2, 14, 'Au tour suivant : un déplacement, une action ou une action bonus, pas plus.', 'Constitution'],
+      ['Aveugler', 3, 14, 'Aveuglé jusqu\'à la fin de son prochain tour.', 'Dextérité'],
+      ['Assommer', 6, 14, 'Inconscient 1 minute ou jusqu\'aux prochains dégâts, nouvelle sauvegarde à chaque tour.', 'Constitution']
+    ];
+    let sneakChoices = [];
+    let sneakUsed = false;
+
+    function getCunningStrikes(c) {
+      const list = CUNNING_STRIKES.filter(s => c.level >= s[2]);
+      if (c.level >= 9 && (c.subclass || '').toLowerCase().includes('voleur')) {
+        list.push(['Attaque furtive', 1, 9, "L'attaque ne révèle pas si le tour se termine derrière un abri important ou total."]);
+      }
+      return list;
+    }
+
+    function renderSneakAttack() {
+      const c = currentCharacter;
+      const section = document.getElementById('sneak-section');
+      const isRogue = getClassKey(c.class_name) === 'roublard';
+      section.style.display = isRogue ? '' : 'none';
+      if (!isRogue) return;
+
+      const strikes = getCunningStrikes(c);
+      sneakChoices = sneakChoices.filter(n => strikes.some(s => s[0] === n));
+      const total = Math.ceil(c.level / 2);
+      const cost = strikes.filter(s => sneakChoices.includes(s[0])).reduce((sum, s) => sum + s[1], 0);
+      const maxChoices = c.level >= 11 ? 2 : 1;
+      const dc = 8 + getAbilityMod(c.dexterity) + getProficiencyBonus(c.level);
+
+      document.getElementById('sneak-content').innerHTML = `
+        <div class="sheet-card">
+          <div class="sheet-card-head">
+            <span class="sheet-card-title sneak-dice ${sneakUsed ? 'spent' : ''}">${total - cost > 0 ? `+${total - cost}d6` : 'Aucun dé restant'}${cost ? ` <span class="sheet-card-tag">(${total}d6 − ${cost}d6)</span>` : ''}</span>
+            <button class="btn btn-sm ${sneakUsed ? '' : 'btn-primary'}" onclick="toggleSneakUsed()">${sneakUsed ? '↻ Nouveau tour' : 'Utiliser'}</button>
+          </div>
+          <div class="sheet-card-desc">Une fois par tour, arme de finesse ou à distance. Il faut l'avantage, ou un allié valide à 1,50 m de la cible sans avoir de désavantage.</div>
+        </div>
+        ${strikes.length ? `
+          <div class="sheet-card">
+            <div class="sheet-card-head">
+              <span class="sheet-card-title">Frappe malicieuse</span>
+              <span class="sheet-card-tag">DD ${dc} · ${maxChoices === 1 ? '1 effet' : '2 effets'} max</span>
+            </div>
+            ${strikes.map((s, i) => {
+              const checked = sneakChoices.includes(s[0]);
+              const blocked = !checked && ((maxChoices > 1 && sneakChoices.length >= maxChoices) || (maxChoices > 1 ? cost : 0) + s[1] > total);
+              return `
+                <label class="sneak-option ${blocked ? 'blocked' : ''}">
+                  <input type="checkbox" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} onchange="toggleSneakChoice(${i})">
+                  <span><strong>${s[0]}</strong> (−${s[1]}d6)${s[4] ? ` · sauvegarde de ${s[4]}` : ''}<br><span class="sheet-card-tag" style="white-space: normal;">${s[3]}</span></span>
+                </label>`;
+            }).join('')}
+          </div>` : ''}`;
+    }
+
+    function toggleSneakChoice(index) {
+      const name = getCunningStrikes(currentCharacter)[index][0];
+      if (sneakChoices.includes(name)) sneakChoices = sneakChoices.filter(n => n !== name);
+      else sneakChoices = currentCharacter.level >= 11 ? [...sneakChoices, name] : [name];
+      renderSneakAttack();
+    }
+
+    function toggleSneakUsed() {
+      sneakUsed = !sneakUsed;
+      if (!sneakUsed) sneakChoices = [];
+      renderSneakAttack();
     }
 
     function switchCharacterTab(tabName) {
@@ -5497,6 +5823,7 @@
     }
 
     function openHPModal() {
+      if (sheetReadOnly) return;
       if (!currentCharacter) return;
       const newHP = prompt(`Points de vie (max: ${currentCharacter.hp_max})`, currentCharacter.hp_current);
       if (newHP !== null) {
@@ -5508,25 +5835,25 @@
     }
 
     async function updateHP(newValue) {
+      if (sheetReadOnly) return;
       if (!currentCharacter) return;
 
       currentCharacter.hp_current = newValue;
       updateHPDisplay();
 
-      const { error } = await db
-        .from('characters')
-        .update({ hp_current: newValue })
-        .eq('id', currentCharacter.id);
+      const { error } = await updateCharacterRow({ hp_current: newValue });
 
       if (error) console.error('Erreur mise à jour PV:', error);
     }
 
     async function confirmLongRest() {
+      if (sheetReadOnly) return;
       if (!confirm('Effectuer un repos long ?\n\nCela restaurera vos PV, emplacements de sorts, dés de vie et capacités limitées, et mettra fin à la concentration.')) return;
       await performLongRest();
     }
 
     async function performLongRest() {
+      if (sheetReadOnly) return;
       if (!currentCharacter) return;
       const slots = {};
       for (const level in characterSpellSlots) slots[level] = { ...characterSpellSlots[level], used: 0 };
@@ -5544,8 +5871,9 @@
     }
 
     function backToCharactersChoice() {
-      // MJ retourne à la vue globale (pas de choix pour lui)
-      if (currentUser.role === 'mj') {
+      // Fiche consultée depuis la vue globale, ou MJ : retour à la vue globale
+      const fromSheet = document.getElementById('characters-individual').style.display !== 'none';
+      if (currentUser.role === 'mj' || (sheetReadOnly && fromSheet)) {
         showCharactersGlobal();
       } else {
         showCharactersChoice();
