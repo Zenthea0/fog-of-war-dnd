@@ -3139,6 +3139,243 @@
       }
     }
 
+    // ========== BACKUP / RESTORE ==========
+    async function exportFullBackup() {
+      showLoading();
+      try {
+        // Récupérer toutes les données (lecture seule)
+        const [
+          { data: users },
+          { data: notesData },
+          { data: noteCategories },
+          { data: noteLinks },
+          { data: journalEntries },
+          { data: foldersData },
+          { data: imagesData },
+          { data: markersData },
+          { data: svgMaps },
+          { data: characters },
+          { data: settings }
+        ] = await Promise.all([
+          db.from('users').select('*'),
+          db.from('notes').select('*'),
+          db.from('note_categories').select('*'),
+          db.from('note_links').select('*'),
+          db.from('journal_entries').select('*'),
+          db.from('folders').select('*'),
+          db.from('images').select('*'),
+          db.from('markers').select('*'),
+          db.from('svg_maps').select('*'),
+          db.from('characters').select('*'),
+          db.from('settings').select('*')
+        ]);
+
+        // Convertir les images en base64 pour sauvegarde complète
+        const imagesWithBase64 = await Promise.all((imagesData || []).map(async (img) => {
+          try {
+            const cacheBuster = `?t=${Date.now()}`;
+            const response = await fetch(img.image_path + cacheBuster);
+            const blob = await response.blob();
+            const base64 = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+            return { ...img, image_base64: base64 };
+          } catch (e) {
+            console.warn('Image non récupérable:', img.name);
+            return { ...img, image_base64: null };
+          }
+        }));
+
+        // Convertir les SVG en base64
+        const svgMapsWithBase64 = await Promise.all((svgMaps || []).map(async (svg) => {
+          try {
+            if (!svg.svg_path) return svg;
+            const cacheBuster = `?t=${Date.now()}`;
+            const response = await fetch(svg.svg_path + cacheBuster);
+            const svgText = await response.text();
+            return { ...svg, svg_content: svgText };
+          } catch (e) {
+            console.warn('SVG non récupérable:', svg.name);
+            return { ...svg, svg_content: null };
+          }
+        }));
+
+        const backup = {
+          version: 2,
+          exportDate: new Date().toISOString(),
+          exportedBy: currentUser.username,
+          tables: {
+            users: users || [],
+            notes: notesData || [],
+            note_categories: noteCategories || [],
+            note_links: noteLinks || [],
+            journal_entries: journalEntries || [],
+            folders: foldersData || [],
+            images: imagesWithBase64,
+            markers: markersData || [],
+            svg_maps: svgMapsWithBase64,
+            characters: characters || [],
+            settings: settings || []
+          }
+        };
+
+        // Télécharger le fichier
+        const json = JSON.stringify(backup, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `fog-of-war-backup-complet-${new Date().toISOString().split('T')[0]}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        showToast('Backup complet téléchargé', 'success');
+      } catch (err) {
+        console.error('Erreur backup:', err);
+        showToast('Erreur lors du backup', 'error');
+      }
+      hideLoading();
+    }
+
+    async function importFullBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      event.target.value = ''; // Reset input
+
+      try {
+        const text = await file.text();
+        const backup = JSON.parse(text);
+
+        // Validation
+        if (!backup.version || !backup.tables) {
+          showToast('Fichier de backup invalide', 'error');
+          return;
+        }
+
+        // Afficher le récapitulatif et demander confirmation
+        const tables = backup.tables;
+        const summary = `
+ATTENTION : Cette opération va AJOUTER des données à la base existante.
+Les données existantes ne seront PAS supprimées.
+
+Contenu du backup (${backup.exportDate}) :
+- ${tables.users?.length || 0} utilisateurs
+- ${tables.notes?.length || 0} notes
+- ${tables.note_categories?.length || 0} catégories
+- ${tables.journal_entries?.length || 0} entrées journal
+- ${tables.images?.length || 0} images
+- ${tables.markers?.length || 0} marqueurs
+- ${tables.svg_maps?.length || 0} cartes SVG
+- ${tables.characters?.length || 0} personnages
+
+Voulez-vous continuer ?
+        `.trim();
+
+        if (!confirm(summary)) {
+          showToast('Import annulé', 'info');
+          return;
+        }
+
+        showLoading();
+        let importedCount = 0;
+        let errorCount = 0;
+
+        // Import des catégories de notes (nécessaire avant les notes)
+        if (tables.note_categories?.length > 0) {
+          for (const cat of tables.note_categories) {
+            const { error } = await db.from('note_categories').upsert(cat, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        // Import des notes
+        if (tables.notes?.length > 0) {
+          for (const note of tables.notes) {
+            const { error } = await db.from('notes').upsert(note, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        // Import des liens entre notes
+        if (tables.note_links?.length > 0) {
+          for (const link of tables.note_links) {
+            const { error } = await db.from('note_links').upsert(link, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        // Import des entrées journal
+        if (tables.journal_entries?.length > 0) {
+          for (const entry of tables.journal_entries) {
+            const { error } = await db.from('journal_entries').upsert(entry, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        // Import des dossiers
+        if (tables.folders?.length > 0) {
+          for (const folder of tables.folders) {
+            const { error } = await db.from('folders').upsert(folder, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        // Import des marqueurs
+        if (tables.markers?.length > 0) {
+          for (const marker of tables.markers) {
+            const { error } = await db.from('markers').upsert(marker, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        // Import des personnages
+        if (tables.characters?.length > 0) {
+          for (const char of tables.characters) {
+            const { error } = await db.from('characters').upsert(char, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        // Import des paramètres
+        if (tables.settings?.length > 0) {
+          for (const setting of tables.settings) {
+            const { error } = await db.from('settings').upsert(setting, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        // Note: Les images et SVG avec base64 nécessitent un traitement spécial
+        // Pour l'instant, on importe uniquement les métadonnées
+        if (tables.images?.length > 0) {
+          for (const img of tables.images) {
+            // Exclure le base64 de l'import (trop volumineux, nécessite re-upload)
+            const { image_base64, ...imgData } = img;
+            const { error } = await db.from('images').upsert(imgData, { onConflict: 'id' });
+            if (error) errorCount++; else importedCount++;
+          }
+        }
+
+        hideLoading();
+
+        if (errorCount > 0) {
+          showToast(`Import terminé : ${importedCount} ajoutés, ${errorCount} erreurs`, 'warning');
+        } else {
+          showToast(`Import réussi : ${importedCount} éléments`, 'success');
+        }
+
+        // Recharger les stats
+        await loadAdminStats();
+
+      } catch (err) {
+        console.error('Erreur import:', err);
+        showToast('Erreur lors de l\'import', 'error');
+        hideLoading();
+      }
+    }
+
     // Fonctions placeholder pour les futures fonctionnalités
     function showCreateUserModal() {
       showToast('Fonctionnalité à venir', 'info');
@@ -3153,12 +3390,6 @@
       showToast('Fonctionnalité à venir', 'info');
     }
     function showSvgMapsManager() {
-      showToast('Fonctionnalité à venir', 'info');
-    }
-    function exportFullBackup() {
-      showToast('Fonctionnalité à venir', 'info');
-    }
-    function importFullBackup(event) {
       showToast('Fonctionnalité à venir', 'info');
     }
 
