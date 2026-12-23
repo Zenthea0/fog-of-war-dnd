@@ -2229,6 +2229,26 @@
       margin-left: 0.5rem;
     }
 
+    /* Priorité 3 : capacités, inventaire, montée de niveau */
+    .sheet-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+    .sheet-toolbar .character-section-title { margin-bottom: 0; }
+    .sheet-card { background: var(--bg-medium); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem; margin-bottom: 0.5rem; }
+    .sheet-card-head { display: flex; align-items: center; gap: 0.75rem; }
+    .sheet-card-title { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+    .sheet-card-desc { color: var(--text-secondary); font-size: 0.95rem; margin-top: 0.35rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+    .sheet-card-tag { font-size: 0.8rem; color: var(--text-secondary); white-space: nowrap; }
+    .stepper { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+    .stepper button { min-width: 34px; height: 34px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--bg-light); color: var(--text-primary); cursor: pointer; font-size: 1rem; }
+    .stepper button:hover:not(:disabled) { border-color: var(--accent-gold); }
+    .stepper button:disabled { opacity: 0.35; cursor: default; }
+    .stepper-value { min-width: 44px; text-align: center; font-weight: 600; }
+    .sheet-empty { color: var(--text-secondary); text-align: center; padding: 1rem; }
+    .rest-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .levelup-row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 0.75rem; flex-wrap: wrap; }
+    .levelup-list { margin: 0 0 1rem 1.2rem; line-height: 1.6; }
+    .levelup-box { background: var(--bg-dark); border: 1px solid var(--accent-gold-dark); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; }
+    .levelup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
     /* Responsive mobile pour fiche personnage */
     @media (max-width: 600px) {
       .character-header { flex-direction: column; text-align: center; }
@@ -2236,6 +2256,8 @@
       .character-hp { border-left: none; border-top: 1px solid var(--border-color); padding-top: 0.75rem; }
       .abilities-grid { grid-template-columns: repeat(3, 1fr); }
       .combat-info-row { grid-template-columns: repeat(4, 1fr); }
+      .character-tabs { overflow-x: auto; }
+      .character-tab { flex: 0 0 auto; padding: 0.75rem 0.85rem; white-space: nowrap; }
     }
   </style>
 </head>
@@ -2697,12 +2719,21 @@
           <button class="btn" onclick="backToCharactersChoice()">← Retour</button>
         </div>
 
+        <!-- Indicateur de concentration -->
+        <div id="concentration-indicator" class="concentration-indicator" style="display: none;">
+          <span>🎯 Concentration :</span>
+          <span class="spell-name" id="concentration-spell-name">-</span>
+          <button class="btn-end" onclick="endConcentration()">Terminer</button>
+        </div>
+
         <!-- Onglets -->
         <div class="character-tabs">
           <button class="character-tab active" onclick="switchCharacterTab('stats')">Stats</button>
           <button class="character-tab" onclick="switchCharacterTab('combat')">Combat</button>
           <button class="character-tab" onclick="switchCharacterTab('spells')">Sorts</button>
           <button class="character-tab" onclick="switchCharacterTab('skills')">Compétences</button>
+          <button class="character-tab" onclick="switchCharacterTab('features')">Capacités</button>
+          <button class="character-tab" onclick="switchCharacterTab('inventory')">Équipement</button>
         </div>
 
         <!-- Contenu Stats -->
@@ -2737,18 +2768,24 @@
             </div>
           </div>
 
-          <button class="long-rest-btn" onclick="confirmLongRest()">⏾ Repos long</button>
+          <div class="character-section-title">Repos</div>
+          <div class="sheet-card sheet-card-head">
+            <span class="sheet-card-title">Dés de vie restants</span>
+            <span class="stepper-value" id="char-hit-dice">-</span>
+          </div>
+          <div class="rest-row">
+            <button class="long-rest-btn" onclick="showShortRestModal()">☕ Repos court</button>
+            <button class="long-rest-btn" onclick="confirmLongRest()">⏾ Repos long</button>
+          </div>
+
+          <div class="levelup-row">
+            <button class="btn btn-sm" id="btn-undo-levelup" style="display: none;" onclick="undoLevelUp()">↶ Annuler la dernière montée</button>
+            <button class="btn btn-primary" id="btn-levelup" onclick="showLevelUpModal()">⬆ Monter de niveau</button>
+          </div>
         </div>
 
         <!-- Contenu Combat -->
         <div id="char-tab-combat" class="character-content">
-          <!-- Indicateur de concentration -->
-          <div id="concentration-indicator" class="concentration-indicator" style="display: none;">
-            <span>🎯 Concentration :</span>
-            <span class="spell-name" id="concentration-spell-name">-</span>
-            <button class="btn-end" onclick="endConcentration()">Terminer</button>
-          </div>
-
           <div class="character-section-title">Armes</div>
           <div id="weapons-list" class="weapons-section">
             <!-- Rempli par JS -->
@@ -2783,6 +2820,24 @@
             <span style="color: var(--accent-gold);">●</span> Maîtrise &nbsp;
             <span style="color: var(--accent-gold-light);">★</span> Expertise (×2)
           </div>
+        </div>
+
+        <!-- Contenu Capacités -->
+        <div id="char-tab-features" class="character-content">
+          <div class="sheet-toolbar">
+            <div class="character-section-title">Capacités</div>
+            <button class="btn btn-sm btn-primary" onclick="showFeatureModal()">+ Ajouter une capacité</button>
+          </div>
+          <div id="features-list"><!-- Rempli par JS --></div>
+        </div>
+
+        <!-- Contenu Équipement -->
+        <div id="char-tab-inventory" class="character-content">
+          <div class="sheet-toolbar">
+            <div class="character-section-title">Équipement</div>
+            <button class="btn btn-sm btn-primary" onclick="showItemModal()">+ Ajouter un objet</button>
+          </div>
+          <div id="inventory-list"><!-- Rempli par JS --></div>
         </div>
 
       </div>
@@ -3152,6 +3207,7 @@
       </div>
       <div class="modal-footer" id="spell-modal-footer">
         <button class="btn" style="color: var(--accent-red-light);" onclick="confirmDeleteSpell()">🗑️ Supprimer</button>
+        <button class="btn" id="spell-concentrate-btn" style="display: none;" onclick="concentrateOnCurrentSpell()">🎯 Se concentrer</button>
         <button class="btn btn-primary" onclick="editCurrentSpell()">✏️ Modifier</button>
       </div>
     </div>
@@ -3235,6 +3291,86 @@
       <div class="modal-footer">
         <button class="btn" onclick="closeAddSpellModal()">Annuler</button>
         <button class="btn btn-primary" onclick="saveNewSpell()">Ajouter le sort</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal capacité -->
+  <div class="modal-overlay" id="feature-modal">
+    <div class="modal" style="width: 450px; max-width: 95%;">
+      <div class="modal-header">
+        <h3 id="feature-modal-title">Ajouter une capacité</h3>
+        <button class="btn btn-sm" onclick="closeSheetModal('feature-modal')">✕</button>
+      </div>
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <div class="form-group"><label for="feature-name">Nom *</label><input type="text" id="feature-name"></div>
+        <div class="form-group"><label for="feature-source">Origine</label>
+          <select id="feature-source"><option>Sous-classe</option><option>Classe</option><option>Espèce</option><option>Historique</option><option>Don</option><option>Autre</option></select></div>
+        <div class="levelup-grid">
+          <div class="form-group"><label for="feature-max">Utilisations (0 = illimité)</label><input type="number" id="feature-max" min="0" max="999" value="0"></div>
+          <div class="form-group"><label for="feature-recharge">Récupération</label>
+            <select id="feature-recharge"><option value="long">Repos long</option><option value="court">Repos court ou long</option></select></div>
+        </div>
+        <div class="form-group"><label for="feature-description">Description</label><textarea id="feature-description" style="width: 100%; height: 100px; resize: vertical;"></textarea></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="feature-delete-btn" style="color: var(--accent-red-light);" onclick="deleteFeature()">🗑️ Supprimer</button>
+        <button class="btn" onclick="closeSheetModal('feature-modal')">Annuler</button>
+        <button class="btn btn-primary" onclick="saveFeature()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal objet -->
+  <div class="modal-overlay" id="item-modal">
+    <div class="modal" style="width: 450px; max-width: 95%;">
+      <div class="modal-header">
+        <h3 id="item-modal-title">Ajouter un objet</h3>
+        <button class="btn btn-sm" onclick="closeSheetModal('item-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label for="item-name">Nom *</label><input type="text" id="item-name"></div>
+        <div class="form-group"><label for="item-qty">Quantité</label><input type="number" id="item-qty" min="0" value="1"></div>
+        <div class="form-group"><label for="item-description">Description / effet</label><textarea id="item-description" style="width: 100%; height: 80px; resize: vertical;"></textarea></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="item-delete-btn" style="color: var(--accent-red-light);" onclick="deleteItem()">🗑️ Supprimer</button>
+        <button class="btn" onclick="closeSheetModal('item-modal')">Annuler</button>
+        <button class="btn btn-primary" onclick="saveItem()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal repos court -->
+  <div class="modal-overlay" id="short-rest-modal">
+    <div class="modal" style="width: 400px; max-width: 95%;">
+      <div class="modal-header">
+        <h3>☕ Repos court</h3>
+        <button class="btn btn-sm" onclick="closeSheetModal('short-rest-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="short-rest-info" style="margin-bottom: 1rem;"></p>
+        <div class="form-group"><label for="short-rest-dice">Dés de vie dépensés</label><input type="number" id="short-rest-dice" min="0" value="0"></div>
+        <div class="form-group"><label for="short-rest-roll">Total des dés lancés (sans la Constitution)</label><input type="number" id="short-rest-roll" min="0" value="0"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeSheetModal('short-rest-modal')">Annuler</button>
+        <button class="btn btn-primary" onclick="performShortRest()">Terminer le repos</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal montée de niveau -->
+  <div class="modal-overlay" id="levelup-modal">
+    <div class="modal" style="width: 520px; max-width: 95%;">
+      <div class="modal-header">
+        <h3 id="levelup-title">Monter de niveau</h3>
+        <button class="btn btn-sm" onclick="closeSheetModal('levelup-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="levelup-body" style="max-height: 70vh; overflow-y: auto;"></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeSheetModal('levelup-modal')">Annuler</button>
+        <button class="btn btn-primary" onclick="confirmLevelUp()">Valider le niveau</button>
       </div>
     </div>
   </div>
@@ -3849,6 +3985,12 @@
 
       // Size
       renderSize();
+
+      // Capacités, équipement, dés de vie, montée de niveau
+      renderFeatures();
+      renderInventory();
+      renderHitDice();
+      renderLevelUpButtons();
     }
 
     function getAbilityMod(score) {
@@ -3910,7 +4052,7 @@
         20: [4,3,3,3,3,2,2,1,1]
       };
       const halfCaster = {
-        1: [0,0,0,0,0],
+        1: [2,0,0,0,0],
         2: [2,0,0,0,0],
         3: [3,0,0,0,0],
         4: [3,0,0,0,0],
@@ -4049,7 +4191,12 @@
         .update({ spell_slots_used: JSON.stringify(characterSpellSlots) })
         .eq('id', currentCharacter.id);
 
-      if (error) console.error('Erreur sauvegarde emplacements:', error);
+      if (error) {
+        console.error('Erreur sauvegarde emplacements:', error);
+        showToast('Emplacements non enregistrés', 'error');
+        return;
+      }
+      currentCharacter.spell_slots_used = characterSpellSlots;
     }
 
     function renderSkills() {
@@ -4165,21 +4312,15 @@
 
     function getMaxPreparedSpells(character) {
       const cn = character.class_name?.toLowerCase() || '';
-      const level = character.level;
-      const spellMod = getSpellcastingMod(character);
-
-      // Mage, Clerc, Druide : niveau + mod caractéristique (min 1)
-      if (cn.includes('mage') || cn.includes('wizard') || cn.includes('magicien') ||
-          cn.includes('clerc') || cn.includes('cleric') ||
-          cn.includes('druide') || cn.includes('druid')) {
-        return Math.max(1, level + spellMod);
-      }
-      // Paladin, Rôdeur : niveau/2 + mod (min 1)
-      if (cn.includes('paladin') || cn.includes('rôdeur') || cn.includes('ranger')) {
-        return Math.max(1, Math.floor(level / 2) + spellMod);
-      }
-      // Autres (barde, sorcier, occultiste) : sorts connus, pas de préparation
-      return -1; // -1 = pas de système de préparation
+      // Valeurs fixes par niveau (règles 2024) : le modificateur n'intervient plus
+      const i = Math.min(20, Math.max(1, character.level || 1)) - 1;
+      const mage = [4,5,6,7,9,10,11,12,14,15,16,16,17,18,19,21,22,23,24,25];
+      const clerc = [4,5,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22];
+      const demi = [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15];
+      if (cn.includes('mage') || cn.includes('wizard') || cn.includes('magicien')) return mage[i];
+      if (cn.includes('clerc') || cn.includes('cleric') || cn.includes('druide') || cn.includes('druid')) return clerc[i];
+      if (cn.includes('paladin') || cn.includes('rôdeur') || cn.includes('ranger')) return demi[i];
+      return -1; // pas de compteur de préparation pour les autres classes
     }
 
     function needsSpellPreparation(className) {
@@ -4280,15 +4421,15 @@
       if (spell.ritual) tags.push('<span class="spell-tag ritual">R</span>');
 
       let details = [];
-      if (spell.range) details.push(`<span>📏 ${spell.range}</span>`);
-      if (spell.duration) details.push(`<span>⏱ ${spell.duration}</span>`);
-      if (spell.components) details.push(`<span>🔮 ${spell.components}</span>`);
+      if (spell.range) details.push(`<span>📏 ${escapeHtml(spell.range)}</span>`);
+      if (spell.duration) details.push(`<span>⏱ ${escapeHtml(spell.duration)}</span>`);
+      if (spell.components) details.push(`<span>🔮 ${escapeHtml(spell.components)}</span>`);
 
       return `
         <div class="spell-item-enhanced ${!isActive ? 'not-prepared' : ''}" onclick="openSpellModalByIndex(${spellIndex})">
           <div class="spell-item-header">
             ${checkboxHtml}
-            <span class="spell-item-name">${spell.name}</span>
+            <span class="spell-item-name">${escapeHtml(spell.name)}</span>
             <div class="spell-item-tags">${tags.join('')}</div>
           </div>
           ${details.length > 0 ? `<div class="spell-item-details">${details.join('')}</div>` : ''}
@@ -4359,26 +4500,26 @@
       let statsHtml = `
         <div class="spell-detail-stat">
           <span class="spell-detail-stat-label">Temps d'incantation</span>
-          <span class="spell-detail-stat-value">${spell.action || 'Action'}</span>
+          <span class="spell-detail-stat-value">${escapeHtml(spell.action || 'Action')}</span>
         </div>
         <div class="spell-detail-stat">
           <span class="spell-detail-stat-label">Portée</span>
-          <span class="spell-detail-stat-value">${spell.range || 'Contact'}</span>
+          <span class="spell-detail-stat-value">${escapeHtml(spell.range || 'Contact')}</span>
         </div>
         <div class="spell-detail-stat">
           <span class="spell-detail-stat-label">Composantes</span>
-          <span class="spell-detail-stat-value">${spell.components || 'V, S'}</span>
+          <span class="spell-detail-stat-value">${escapeHtml(spell.components || 'V, S')}</span>
         </div>
         <div class="spell-detail-stat">
           <span class="spell-detail-stat-label">Durée</span>
-          <span class="spell-detail-stat-value">${spell.duration || 'Instantanée'}</span>
+          <span class="spell-detail-stat-value">${escapeHtml(spell.duration || 'Instantanée')}</span>
         </div>
       `;
 
       let contentHtml = `
         <div class="spell-detail-header">
           <div>
-            <div class="spell-detail-title">${spell.name}</div>
+            <div class="spell-detail-title">${escapeHtml(spell.name)}</div>
             <div class="spell-detail-level">${levelText}${spell.concentration ? ' · Concentration' : ''}${spell.ritual ? ' · Rituel' : ''}</div>
           </div>
         </div>
@@ -4386,17 +4527,18 @@
       `;
 
       if (spell.description) {
-        contentHtml += `<div class="spell-detail-description">${spell.description}</div>`;
+        contentHtml += `<div class="spell-detail-description">${escapeHtml(spell.description)}</div>`;
       }
 
       if (spell.damage) {
-        contentHtml += `<div class="spell-detail-damage">🎯 Dégâts : ${spell.damage}</div>`;
+        contentHtml += `<div class="spell-detail-damage">🎯 Dégâts : ${escapeHtml(spell.damage)}</div>`;
       }
 
       if (spell.material) {
-        contentHtml += `<div style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);"><strong>Matériel :</strong> ${spell.material}</div>`;
+        contentHtml += `<div style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);"><strong>Matériel :</strong> ${escapeHtml(spell.material)}</div>`;
       }
 
+      document.getElementById('spell-concentrate-btn').style.display = spell.concentration ? '' : 'none';
       document.getElementById('spell-modal-content').innerHTML = contentHtml;
       document.getElementById('spell-detail-modal').classList.add('active');
     }
@@ -4409,7 +4551,8 @@
     function editCurrentSpell() {
       if (currentSpellIndex < 0 || !allSpells[currentSpellIndex]) return;
 
-      const spell = allSpells[currentSpellIndex];
+      const editIndex = currentSpellIndex; // closeSpellModal() remet l'index à -1
+      const spell = allSpells[editIndex];
       closeSpellModal();
 
       // Remplir le formulaire d'ajout avec les données du sort
@@ -4428,7 +4571,7 @@
       // Changer le mode de la modal pour modification
       document.querySelector('#add-spell-modal h3').textContent = 'Modifier le sort';
       document.querySelector('#add-spell-modal .btn-primary').textContent = 'Sauvegarder';
-      document.querySelector('#add-spell-modal .btn-primary').onclick = () => saveEditedSpell(currentSpellIndex);
+      document.querySelector('#add-spell-modal .btn-primary').onclick = () => saveEditedSpell(editIndex);
 
       document.getElementById('add-spell-modal').classList.add('active');
     }
@@ -4455,13 +4598,16 @@
       };
 
       // Mettre à jour le sort dans le tableau
-      const currentSpells = parseJsonField(currentCharacter.spells, []);
-      currentSpells[index] = editedSpell;
+      const currentSpells = [...parseJsonField(currentCharacter.spells, [])];
+      const oldName = currentSpells[index]?.name;
+      // Conserver les champs absents du formulaire (catégorie, toujours préparé)
+      currentSpells[index] = { ...currentSpells[index], ...editedSpell };
+      const newPrepared = parseJsonField(currentCharacter.prepared_spells, []).map(n => n === oldName ? name : n);
 
       // Sauvegarder
       const { error } = await db
         .from('characters')
-        .update({ spells: currentSpells })
+        .update({ spells: currentSpells, prepared_spells: newPrepared })
         .eq('id', currentCharacter.id);
 
       if (error) {
@@ -4471,6 +4617,7 @@
       }
 
       currentCharacter.spells = currentSpells;
+      currentCharacter.prepared_spells = newPrepared;
       closeAddSpellModal();
       renderSpells();
       showToast(`Sort "${name}" modifié !`, 'success');
@@ -4489,15 +4636,16 @@
     }
 
     async function deleteSpell(index) {
-      const currentSpells = parseJsonField(currentCharacter.spells, []);
+      const currentSpells = [...parseJsonField(currentCharacter.spells, [])];
       const deletedName = currentSpells[index]?.name || 'Sort';
 
       currentSpells.splice(index, 1);
+      const newPrepared = parseJsonField(currentCharacter.prepared_spells, []).filter(n => n !== deletedName);
 
       // Sauvegarder
       const { error } = await db
         .from('characters')
-        .update({ spells: currentSpells })
+        .update({ spells: currentSpells, prepared_spells: newPrepared })
         .eq('id', currentCharacter.id);
 
       if (error) {
@@ -4507,6 +4655,7 @@
       }
 
       currentCharacter.spells = currentSpells;
+      currentCharacter.prepared_spells = newPrepared;
       closeSpellModal();
       renderSpells();
       showToast(`Sort "${deletedName}" supprimé`, 'success');
@@ -4562,8 +4711,7 @@
       };
 
       // Ajouter au tableau local
-      const currentSpells = parseJsonField(currentCharacter.spells, []);
-      currentSpells.push(newSpell);
+      const currentSpells = [...parseJsonField(currentCharacter.spells, []), newSpell];
 
       // Sauvegarder
       const { error } = await db
@@ -4618,12 +4766,12 @@
         return `
           <div class="weapon-item" onclick="showWeaponDetails(${index})">
             <div class="weapon-info">
-              <span class="weapon-name">${weapon.name}${magicBonus > 0 ? ` +${magicBonus}` : ''}</span>
-              <span class="weapon-type">${typeLabel}${weapon.properties ? ' · ' + weapon.properties : ''}</span>
+              <span class="weapon-name">${escapeHtml(weapon.name)}${magicBonus > 0 ? ` +${magicBonus}` : ''}</span>
+              <span class="weapon-type">${typeLabel}${weapon.properties ? ' · ' + escapeHtml(weapon.properties) : ''}</span>
             </div>
             <div class="weapon-stats">
-              <span class="weapon-attack">+${attackBonus}</span>
-              <span class="weapon-damage">${weapon.damage}${damageBonus !== 0 ? (damageBonus > 0 ? '+' : '') + damageBonus : ''} ${weapon.damage_type || ''}</span>
+              <span class="weapon-attack">${formatMod(attackBonus)}</span>
+              <span class="weapon-damage">${escapeHtml(weapon.damage)}${damageBonus !== 0 ? (damageBonus > 0 ? '+' : '') + damageBonus : ''} ${weapon.damage_type || ''}</span>
             </div>
           </div>
         `;
@@ -4659,15 +4807,16 @@
 
       // Ajouter bouton supprimer
       const footer = document.querySelector('#add-weapon-modal .modal-footer');
-      if (!document.getElementById('delete-weapon-btn')) {
-        const deleteBtn = document.createElement('button');
+      let deleteBtn = document.getElementById('delete-weapon-btn');
+      if (!deleteBtn) {
+        deleteBtn = document.createElement('button');
         deleteBtn.id = 'delete-weapon-btn';
         deleteBtn.className = 'btn';
         deleteBtn.style.color = 'var(--accent-red-light)';
         deleteBtn.textContent = '🗑️ Supprimer';
-        deleteBtn.onclick = () => confirmDeleteWeapon(index);
         footer.insertBefore(deleteBtn, footer.firstChild);
       }
+      deleteBtn.onclick = () => confirmDeleteWeapon(index); // toujours viser l'arme affichée
 
       document.getElementById('add-weapon-modal').classList.add('active');
     }
@@ -4720,8 +4869,7 @@
         magic_bonus: parseInt(document.getElementById('new-weapon-magic-bonus').value) || 0
       };
 
-      allWeapons.push(newWeapon);
-      await saveWeapons();
+      if (!await saveWeapons([...allWeapons, newWeapon])) return;
       closeAddWeaponModal();
       renderWeapons();
       showToast(`Arme "${name}" ajoutée !`, 'success');
@@ -4736,7 +4884,7 @@
         return;
       }
 
-      allWeapons[index] = {
+      const editedWeapon = {
         name,
         type: document.getElementById('new-weapon-type').value,
         damage,
@@ -4748,7 +4896,7 @@
         magic_bonus: parseInt(document.getElementById('new-weapon-magic-bonus').value) || 0
       };
 
-      await saveWeapons();
+      if (!await saveWeapons(allWeapons.map((w, i) => i === index ? editedWeapon : w))) return;
       closeAddWeaponModal();
       renderWeapons();
       showToast(`Arme "${name}" modifiée !`, 'success');
@@ -4763,21 +4911,14 @@
 
     async function deleteWeapon(index) {
       const name = allWeapons[index]?.name || 'Arme';
-      allWeapons.splice(index, 1);
-      await saveWeapons();
+      if (!await saveWeapons(allWeapons.filter((w, i) => i !== index))) return;
       closeAddWeaponModal();
       renderWeapons();
       showToast(`Arme "${name}" supprimée`, 'success');
     }
 
-    async function saveWeapons() {
-      const { error } = await db
-        .from('characters')
-        .update({ weapons: allWeapons })
-        .eq('id', currentCharacter.id);
-
-      if (error) console.error('Erreur sauvegarde armes:', error);
-      currentCharacter.weapons = allWeapons;
+    async function saveWeapons(weapons) {
+      return saveCharacterFields({ weapons });
     }
 
     // ========== CONCENTRATION ==========
@@ -4794,61 +4935,523 @@
     }
 
     async function startConcentration(spellName) {
-      concentrationSpell = spellName;
-
-      const { error } = await db
-        .from('characters')
-        .update({ concentration_spell: spellName })
-        .eq('id', currentCharacter.id);
-
-      if (error) {
-        console.error('Erreur concentration:', error);
-        return;
-      }
-
-      currentCharacter.concentration_spell = spellName;
+      if (!await saveCharacterFields({ concentration_spell: spellName })) return;
       renderConcentration();
       showToast(`Concentration sur ${spellName}`, 'info');
     }
 
+    async function concentrateOnCurrentSpell() {
+      const spell = allSpells[currentSpellIndex];
+      if (!spell) return;
+      if (concentrationSpell && concentrationSpell !== spell.name &&
+          !confirm(`Vous vous concentrez déjà sur "${concentrationSpell}". Y mettre fin ?`)) return;
+      closeSpellModal();
+      await startConcentration(spell.name);
+    }
+
     async function endConcentration() {
       const spellName = concentrationSpell;
-      concentrationSpell = null;
-
-      const { error } = await db
-        .from('characters')
-        .update({ concentration_spell: null })
-        .eq('id', currentCharacter.id);
-
-      if (error) {
-        console.error('Erreur fin concentration:', error);
-        return;
-      }
-
-      currentCharacter.concentration_spell = null;
+      if (!await saveCharacterFields({ concentration_spell: null })) return;
       renderConcentration();
       showToast(`Concentration sur ${spellName} terminée`, 'success');
     }
 
     // ========== TAILLE ==========
     function renderSize() {
-      const size = currentCharacter.size || 'M';
-      const sizeLabels = {
-        'TP': 'Très petit',
-        'P': 'Petit',
-        'M': 'Moyen',
-        'G': 'Grand',
-        'TG': 'Très grand',
-        'Gig': 'Gigantesque'
-      };
-
+      const sizeLabels = { 'TP': 'Très petit', 'P': 'Petit', 'M': 'Moyen', 'G': 'Grand', 'TG': 'Très grand', 'Gig': 'Gigantesque' };
+      const c = currentCharacter;
+      const parts = [sizeLabels[c.size || 'M'] || c.size];
+      if (c.height) parts.push(c.height);
       const sizeEl = document.getElementById('char-size');
-      if (size && size !== 'M') {
-        sizeEl.textContent = sizeLabels[size] || size;
-        sizeEl.style.display = 'inline';
-      } else {
-        sizeEl.style.display = 'none';
+      sizeEl.textContent = 'Taille ' + parts.join(' · ');
+      sizeEl.style.display = 'inline-block';
+    }
+
+    // ========== PRIORITÉ 3 : CAPACITÉS, ÉQUIPEMENT, REPOS COURT, NIVEAU ==========
+    const ABILITY_LABELS = { strength: 'Force', dexterity: 'Dextérité', constitution: 'Constitution', intelligence: 'Intelligence', wisdom: 'Sagesse', charisma: 'Charisme' };
+    let editingIndex = -1; // capacité ou objet en cours d'édition (-1 = ajout)
+
+    // Enregistre puis met à jour l'état local. Retourne false (avec message) en cas d'échec.
+    async function saveCharacterFields(fields) {
+      if (!currentCharacter) return false;
+      const { error } = await db.from('characters').update(fields).eq('id', currentCharacter.id);
+      if (error) {
+        console.error('Erreur sauvegarde personnage:', error);
+        const missing = error.code === 'PGRST204' || error.code === '42703';
+        showToast(missing ? 'Colonne absente : exécute le script SQL dans Supabase' : 'Erreur : modification non enregistrée', 'error');
+        return false;
       }
+      Object.assign(currentCharacter, fields);
+      return true;
+    }
+
+    function closeSheetModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    function getClassKey(className) {
+      const cn = (className || '').toLowerCase();
+      const keys = {
+        mage: ['mage', 'magicien', 'wizard'], clerc: ['clerc', 'cleric'], paladin: ['paladin'], roublard: ['roublard', 'rogue'],
+        guerrier: ['guerrier', 'fighter'], barbare: ['barbare', 'barbarian'], barde: ['barde', 'bard'], druide: ['druide', 'druid'],
+        moine: ['moine', 'monk'], rodeur: ['rôdeur', 'ranger'], occultiste: ['occultiste', 'warlock'], ensorceleur: ['ensorceleur', 'sorcier', 'sorcerer']
+      };
+      return Object.keys(keys).find(k => keys[k].some(w => cn.includes(w))) || null;
+    }
+
+    function getHitDie(className) {
+      const dice = { mage: 6, ensorceleur: 6, barbare: 12, guerrier: 10, paladin: 10, rodeur: 10 };
+      return dice[getClassKey(className)] || 8;
+    }
+
+    function isAsiLevel(className, level) {
+      const levels = [4, 8, 12, 16];
+      const key = getClassKey(className);
+      if (key === 'guerrier') levels.push(6, 14);
+      if (key === 'roublard') levels.push(10);
+      return levels.includes(level);
+    }
+
+    // Capacités 2024 : [niveau, nom, résumé, utilisations (nombre ou fonction du niveau), récupération]
+    // récupération : 'long', 'court' (tout), 'court1' (une au repos court, tout au repos long)
+    const CLASS_FEATURES = {
+      mage: [
+        [1, 'Sorts', "Lance des sorts de magicien avec l'Intelligence, à partir du grimoire."],
+        [1, 'Savoir rituel', 'Lance en rituel les sorts du grimoire portant ce mot-clé, sans les préparer.'],
+        [1, 'Restauration magique', 'À la fin d\'un repos court, récupère des emplacements (niveau 5 maximum) dont le total des niveaux ne dépasse pas la moitié du niveau de magicien, arrondie au supérieur.', 1, 'long'],
+        [2, 'Érudition', 'Expertise dans une compétence savante déjà maîtrisée.'],
+        [5, 'Mémorisation de sort', 'Après un repos court, échange un sort préparé contre un autre du grimoire.'],
+        [18, 'Maîtrise des sorts', 'Un sort de niveau 1 et un de niveau 2 se lancent à volonté, sans emplacement.'],
+        [20, 'Sorts de prédilection', 'Deux sorts de niveau 3, chacun lançable une fois sans emplacement.', 2, 'court']
+      ],
+      roublard: [
+        [1, 'Expertise', 'Double le bonus de maîtrise de deux compétences (deux de plus au niveau 6).'],
+        [1, 'Attaque sournoise', "Dégâts bonus une fois par tour avec une arme de finesse ou à distance, si l'attaque a l'avantage ou qu'un allié est au contact de la cible."],
+        [1, 'Argot des voleurs', "Connaît l'argot des voleurs et une langue de plus."],
+        [1, "Bottes d'arme", 'Utilise la botte de deux types d\'armes, modifiables après un repos long.'],
+        [2, 'Ruse', 'Foncer, se désengager ou se cacher en action bonus.'],
+        [3, 'Visée appliquée', 'En action bonus et sans se déplacer : avantage à la prochaine attaque du tour.'],
+        [5, 'Frappe malicieuse', "Échange des dés d'attaque sournoise contre un effet (poison, croc-en-jambe, repli)."],
+        [5, 'Esquive instinctive', "Réaction : divise par deux les dégâts d'une attaque visible."],
+        [7, 'Esquive totale', 'Sauvegarde de Dextérité réussie : aucun dégât ; ratée : la moitié.'],
+        [7, 'Savoir-faire', "Pour un test avec maîtrise, un résultat de 9 ou moins au d20 compte comme 10."],
+        [11, 'Frappe malicieuse améliorée', 'Deux effets de Frappe malicieuse par attaque sournoise.'],
+        [14, 'Coups vicieux', 'Nouveaux effets de Frappe malicieuse, dont assommer et aveugler.'],
+        [15, 'Esprit fuyant', 'Maîtrise des sauvegardes de Sagesse et de Charisme.'],
+        [18, 'Insaisissable', "Aucune attaque n'a l'avantage contre vous, sauf si vous êtes incapable d'agir."],
+        [20, 'Coup de chance', 'Transforme un d20 raté en 20.', 1, 'court']
+      ],
+      clerc: [
+        [1, 'Sorts', 'Lance des sorts de clerc avec la Sagesse.'],
+        [1, 'Ordre divin', 'Au choix : Protecteur (armes de guerre, armures lourdes) ou Thaumaturge (sort mineur, bonus de savoir).'],
+        [2, 'Conduit divin', 'Étincelle divine (soin ou dégâts) ou Renvoi des morts-vivants.', l => l >= 18 ? 4 : l >= 6 ? 3 : 2, 'court1'],
+        [5, 'Calcination de mort-vivant', 'Le Renvoi des morts-vivants inflige aussi des dégâts radiants.'],
+        [7, 'Frappes bénies', 'Au choix : 1d8 de dégâts en plus une fois par tour, ou la Sagesse ajoutée aux dégâts des sorts mineurs.'],
+        [10, 'Intervention divine', 'Lance un sort de clerc de niveau 5 ou moins sans emplacement.', 1, 'long'],
+        [14, 'Impacts bénis améliorés', 'Renforce l\'option choisie pour Frappes bénies.'],
+        [20, 'Intervention divine suprême', 'L\'Intervention divine peut produire un souhait ; il faut alors 2d4 repos longs pour la récupérer.']
+      ],
+      paladin: [
+        [1, 'Imposition des mains', 'Réserve de points de soin, dépensés en action bonus.', l => 5 * l, 'long'],
+        [1, 'Sorts', 'Lance des sorts de paladin avec le Charisme.'],
+        [1, "Bottes d'arme", 'Utilise la botte de deux types d\'armes, modifiables après un repos long.'],
+        [2, 'Style de combat', 'Un don de style de combat, ou deux sorts mineurs de clerc.'],
+        [2, 'Châtiment de paladin', 'Châtiment divin toujours préparé, et lançable une fois sans emplacement.', 1, 'long'],
+        [3, 'Conduit divin', 'Alimente Perception divine et les effets du serment.', l => l >= 11 ? 3 : 2, 'court1'],
+        [5, 'Attaque supplémentaire', "Deux attaques par action Attaque."],
+        [5, 'Fidèle destrier', 'Appel de destrier toujours préparé, et lançable une fois sans emplacement.', 1, 'long'],
+        [6, 'Aura de protection', 'Vous et vos alliés à 3 m ajoutez votre Charisme (minimum +1) aux sauvegardes.'],
+        [9, "Abjuration d'ennemis", 'Dépense un Conduit divin pour effrayer des ennemis.'],
+        [10, 'Aura de courage', "L'aura immunise contre l'état Effrayé."],
+        [11, 'Frappes radiantes', '+1d8 radiant à chaque touche au corps à corps.'],
+        [14, 'Toucher réparateur', "L'Imposition des mains peut retirer d'autres états, pour 5 points chacun."],
+        [18, 'Aura étendue', "L'aura passe à 9 m."]
+      ]
+    };
+    const SUBCLASS_FEATURES = {
+      mage: [
+        ['évoc', [
+          [3, 'Évocateur érudit', "Ajoute gratuitement des sorts d'Évocation au grimoire."],
+          [3, 'Sort mineur appuyé', 'Un sort mineur offensif raté inflige quand même la moitié des dégâts.'],
+          [6, 'Façonneur de sorts', "Protège 1 + niveau du sort créatures de vos sorts d'Évocation."],
+          [10, 'Évocation améliorée', "Ajoute l'Intelligence aux dégâts des sorts d'Évocation."],
+          [14, 'Surcharge magique', 'Dégâts maximaux sur un sort de niveau 1 à 5 ; sans risque la première fois, puis dégâts nécrotiques à chaque réutilisation avant un repos long.']]],
+        ['abjur', [
+          [3, 'Érudition abjuratoire', "Ajoute gratuitement des sorts d'Abjuration au grimoire."],
+          [3, 'Égide arcanique', 'Protection dont les PV valent deux fois le niveau + le modificateur d\'Intelligence.', 1, 'long'],
+          [6, 'Égide projetée', "Réaction : l'égide absorbe les dégâts d'un allié à 9 m."],
+          [10, 'Briseur de sorts', 'Contresort et Dissipation de la magie toujours préparés.'],
+          [14, 'Résistance aux sorts', 'Voir le Manuel des Joueurs.']]]
+      ],
+      roublard: [['voleur', [
+        [3, 'Mains lestes', 'Escamotage ou objet magique en action bonus.'],
+        [3, "Monte-en-l'air", 'Vitesse d\'escalade égale à la vitesse ; saut basé sur la Dextérité.'],
+        [9, 'Furtivité suprême', "Pour 1d6 d'attaque sournoise, rester caché après l'attaque en finissant à couvert."],
+        [13, "Utilisation d'objets magiques", "Jusqu'à quatre objets liés, charges parfois épargnées, usage des parchemins."],
+        [17, 'Réflexes de voleur', 'Deux tours au premier round de combat.']]]],
+      clerc: [['vie', [
+        [3, 'Disciple de la Vie', 'Les sorts de soin rendent 2 + niveau de l\'emplacement PV de plus.'],
+        [3, 'Sorts du domaine de la Vie', 'Sorts de domaine toujours préparés.'],
+        [3, 'Survivance', 'Dépense un Conduit divin pour répartir 5 × niveau de clerc PV.'],
+        [6, 'Guérisseur béni', 'Soigner autrui avec un sort vous soigne aussi.'],
+        [17, 'Guérison suprême', 'Les dés de soin donnent leur maximum.']]]],
+      paladin: [['dévotion', [
+        [3, 'Sorts du serment de Dévotion', 'Sorts de serment toujours préparés.'],
+        [3, 'Arme sacrée', "Dépense un Conduit divin : Charisme ajouté aux jets d'attaque pendant 10 minutes."],
+        [7, 'Aura de dévotion', "L'aura immunise contre l'état Charmé."],
+        [15, 'Châtiment de protection', "Châtiment divin donne un abri partiel aux alliés dans l'aura."],
+        [20, 'Nimbe sacré', 'Aura de dégâts radiants pendant 10 minutes.']]]]
+    };
+
+    // Capacités automatiques jusqu'au niveau donné
+    function getAutoFeatures(c, level = c.level) {
+      const key = getClassKey(c.class_name);
+      const sub = (c.subclass || '').toLowerCase();
+      const subList = (SUBCLASS_FEATURES[key] || []).find(([word]) => sub.includes(word));
+      const build = source => ([lvl, name, description, max, recharge]) => ({
+        lvl, name, description, source,
+        max: typeof max === 'function' ? max(level) : (max || 0), recharge
+      });
+      return [
+        ...(CLASS_FEATURES[key] || []).map(build('Classe')),
+        ...(subList ? subList[1] : []).map(build('Sous-classe'))
+      ].filter(f => f.lvl <= level).sort((a, b) => a.lvl - b.lvl);
+    }
+
+    function getSneakAttackDice(level) { return Math.ceil(level / 2) + 'd6'; }
+
+    // Liste unique : capacités automatiques puis personnalisées, avec une clé stable pour les compteurs
+    function getAllFeatures() {
+      const c = currentCharacter;
+      const auto = getAutoFeatures(c).map(f => ({ ...f, key: 'auto:' + f.name, custom: -1 }));
+      const custom = parseJsonField(c.features, []).map((f, i) => ({
+        ...f, max: f.max_uses || 0, key: 'perso:' + (f.id || f.name), custom: i
+      }));
+      return [...auto, ...custom];
+    }
+
+    const RECHARGE_LABELS = { long: 'repos long', court: 'repos court ou long', court1: '1 par repos court, tout au repos long' };
+
+    function renderFeatures() {
+      const c = currentCharacter;
+      const uses = parseJsonField(c.feature_uses, {});
+      const features = getAllFeatures();
+      const card = (f, i) => {
+        const left = Math.max(0, f.max - (uses[f.key] || 0));
+        const title = f.name + (f.name === 'Attaque sournoise' && f.custom < 0 ? ` (${getSneakAttackDice(c.level)})` : '');
+        return `
+          <div class="sheet-card">
+            <div class="sheet-card-head">
+              <span class="sheet-card-title">${escapeHtml(title)}</span>
+              <span class="sheet-card-tag">${escapeHtml(f.source || '')}${f.lvl ? ' · niv. ' + f.lvl : ''}</span>
+              ${f.custom >= 0 ? `<button class="btn btn-sm" aria-label="Modifier ${escapeHtml(f.name).replace(/"/g, '&quot;')}" onclick="showFeatureModal(${f.custom})">✏️</button>` : ''}
+            </div>
+            ${f.description ? `<div class="sheet-card-desc">${escapeHtml(f.description)}</div>` : ''}
+            ${f.max > 0 ? `
+              <div class="sheet-toolbar" style="margin: 0.5rem 0 0;">
+                <span class="sheet-card-tag" style="white-space: normal;">Récupération : ${RECHARGE_LABELS[f.recharge] || 'repos long'}</span>
+                <div class="stepper">
+                  ${f.max > 10 ? `<button aria-label="Dépenser 5" ${left < 5 ? 'disabled' : ''} onclick="changeFeatureUse(${i}, 5)">−5</button>` : ''}
+                  <button aria-label="Dépenser" ${left === 0 ? 'disabled' : ''} onclick="changeFeatureUse(${i}, 1)">−</button>
+                  <span class="stepper-value">${left}/${f.max}</span>
+                  <button aria-label="Récupérer" ${left === f.max ? 'disabled' : ''} onclick="changeFeatureUse(${i}, -1)">+</button>
+                </div>
+              </div>` : ''}
+          </div>`;
+      };
+      const note = CLASS_FEATURES[getClassKey(c.class_name)] ? '' :
+        '<p class="sheet-empty">Les capacités de cette classe ne sont pas encore pré-remplies : ajoutez-les à la main.</p>';
+      document.getElementById('features-list').innerHTML = note + features.map(card).join('');
+    }
+
+    async function changeFeatureUse(i, delta) {
+      const f = getAllFeatures()[i];
+      if (!f) return;
+      const uses = { ...parseJsonField(currentCharacter.feature_uses, {}) };
+      uses[f.key] = Math.min(f.max, Math.max(0, (uses[f.key] || 0) + delta));
+      if (await saveCharacterFields({ feature_uses: uses })) renderFeatures();
+    }
+
+    function showFeatureModal(index = -1) {
+      editingIndex = index;
+      const f = index >= 0 ? parseJsonField(currentCharacter.features, [])[index] : {};
+      document.getElementById('feature-modal-title').textContent = index >= 0 ? 'Modifier la capacité' : 'Ajouter une capacité';
+      document.getElementById('feature-name').value = f.name || '';
+      document.getElementById('feature-source').value = f.source || 'Sous-classe';
+      document.getElementById('feature-max').value = f.max_uses || 0;
+      document.getElementById('feature-recharge').value = f.recharge || 'long';
+      document.getElementById('feature-description').value = f.description || '';
+      document.getElementById('feature-delete-btn').style.display = index >= 0 ? '' : 'none';
+      document.getElementById('feature-modal').classList.add('active');
+    }
+
+    async function saveFeature() {
+      const name = document.getElementById('feature-name').value.trim();
+      if (!name) return showToast('Le nom est requis', 'error');
+      const list = [...parseJsonField(currentCharacter.features, [])];
+      const feature = {
+        id: list[editingIndex]?.id || Date.now().toString(36),
+        name,
+        source: document.getElementById('feature-source').value,
+        max_uses: Math.max(0, parseInt(document.getElementById('feature-max').value) || 0),
+        recharge: document.getElementById('feature-recharge').value,
+        description: document.getElementById('feature-description').value.trim()
+      };
+      if (editingIndex >= 0) list[editingIndex] = feature; else list.push(feature);
+      if (!await saveCharacterFields({ features: list })) return;
+      closeSheetModal('feature-modal');
+      renderFeatures();
+      showToast(`Capacité "${name}" enregistrée`, 'success');
+    }
+
+    async function deleteFeature() {
+      const list = parseJsonField(currentCharacter.features, []);
+      const index = editingIndex;
+      if (!list[index] || !confirm(`Supprimer la capacité "${list[index].name}" ?`)) return;
+      if (!await saveCharacterFields({ features: list.filter((_, i) => i !== index) })) return;
+      closeSheetModal('feature-modal');
+      renderFeatures();
+    }
+
+    // ---------- Équipement ----------
+    function renderInventory() {
+      const items = parseJsonField(currentCharacter.inventory, []);
+      document.getElementById('inventory-list').innerHTML = items.length === 0
+        ? '<p class="sheet-empty">Aucun objet.</p>'
+        : items.map((it, i) => `
+          <div class="sheet-card">
+            <div class="sheet-card-head">
+              <span class="sheet-card-title">${escapeHtml(it.name)}</span>
+              <div class="stepper">
+                <button aria-label="Retirer un" ${it.qty <= 0 ? 'disabled' : ''} onclick="changeItemQty(${i}, -1)">−</button>
+                <span class="stepper-value">${Number(it.qty) || 0}</span>
+                <button aria-label="Ajouter un" onclick="changeItemQty(${i}, 1)">+</button>
+              </div>
+              <button class="btn btn-sm" aria-label="Modifier l'objet" onclick="showItemModal(${i})">✏️</button>
+            </div>
+            ${it.description ? `<div class="sheet-card-desc">${escapeHtml(it.description)}</div>` : ''}
+          </div>`).join('');
+    }
+
+    async function changeItemQty(index, delta) {
+      const items = parseJsonField(currentCharacter.inventory, [])
+        .map((it, i) => i === index ? { ...it, qty: Math.max(0, (Number(it.qty) || 0) + delta) } : it);
+      if (await saveCharacterFields({ inventory: items })) renderInventory();
+    }
+
+    function showItemModal(index = -1) {
+      editingIndex = index;
+      const it = index >= 0 ? parseJsonField(currentCharacter.inventory, [])[index] : { qty: 1 };
+      document.getElementById('item-modal-title').textContent = index >= 0 ? "Modifier l'objet" : 'Ajouter un objet';
+      document.getElementById('item-name').value = it.name || '';
+      document.getElementById('item-qty').value = it.qty ?? 1;
+      document.getElementById('item-description').value = it.description || '';
+      document.getElementById('item-delete-btn').style.display = index >= 0 ? '' : 'none';
+      document.getElementById('item-modal').classList.add('active');
+    }
+
+    async function saveItem() {
+      const name = document.getElementById('item-name').value.trim();
+      if (!name) return showToast('Le nom est requis', 'error');
+      const item = {
+        name,
+        qty: Math.max(0, parseInt(document.getElementById('item-qty').value) || 0),
+        description: document.getElementById('item-description').value.trim()
+      };
+      const items = [...parseJsonField(currentCharacter.inventory, [])];
+      if (editingIndex >= 0) items[editingIndex] = item; else items.push(item);
+      if (!await saveCharacterFields({ inventory: items })) return;
+      closeSheetModal('item-modal');
+      renderInventory();
+      showToast(`"${name}" enregistré`, 'success');
+    }
+
+    async function deleteItem() {
+      const items = parseJsonField(currentCharacter.inventory, []);
+      const index = editingIndex;
+      if (!items[index] || !confirm(`Supprimer "${items[index].name}" ?`)) return;
+      if (!await saveCharacterFields({ inventory: items.filter((_, i) => i !== index) })) return;
+      closeSheetModal('item-modal');
+      renderInventory();
+    }
+
+    // ---------- Dés de vie et repos court ----------
+    function getHitDiceLeft() {
+      return Math.max(0, currentCharacter.level - (currentCharacter.hit_dice_used || 0));
+    }
+
+    function renderHitDice() {
+      const c = currentCharacter;
+      document.getElementById('char-hit-dice').textContent = `${getHitDiceLeft()}/${c.level} d${getHitDie(c.class_name)}`;
+    }
+
+    function showShortRestModal() {
+      const c = currentCharacter;
+      document.getElementById('short-rest-info').textContent =
+        `${getHitDiceLeft()} d${getHitDie(c.class_name)} disponibles. Votre Constitution (${formatMod(getAbilityMod(c.constitution))}) est ajoutée à chaque dé.`;
+      document.getElementById('short-rest-dice').value = 0;
+      document.getElementById('short-rest-dice').max = getHitDiceLeft();
+      document.getElementById('short-rest-roll').value = 0;
+      document.getElementById('short-rest-modal').classList.add('active');
+    }
+
+    async function performShortRest() {
+      const c = currentCharacter;
+      const die = getHitDie(c.class_name);
+      const dice = parseInt(document.getElementById('short-rest-dice').value) || 0;
+      const roll = parseInt(document.getElementById('short-rest-roll').value) || 0;
+      if (dice < 0 || dice > getHitDiceLeft()) return showToast('Pas assez de dés de vie', 'error');
+      if (roll < dice || roll > dice * die) return showToast(`Le total doit être compris entre ${dice} et ${dice * die}`, 'error');
+
+      // Au moins 1 PV récupéré par dé
+      const healed = dice === 0 ? 0 : Math.max(dice, roll + dice * getAbilityMod(c.constitution));
+      const uses = { ...parseJsonField(c.feature_uses, {}) };
+      getAllFeatures().forEach(f => {
+        if (f.recharge === 'court') delete uses[f.key];
+        if (f.recharge === 'court1' && uses[f.key]) uses[f.key]--;
+      });
+      const hp = Math.min(c.hp_max, c.hp_current + healed);
+      const gained = hp - c.hp_current;
+      if (!await saveCharacterFields({ hp_current: hp, hit_dice_used: (c.hit_dice_used || 0) + dice, feature_uses: uses })) return;
+      closeSheetModal('short-rest-modal');
+      renderCharacterSheet();
+      showToast(`Repos court terminé : +${gained} PV`, 'success');
+    }
+
+    // ---------- Montée de niveau ----------
+    function renderLevelUpButtons() {
+      const c = currentCharacter;
+      document.getElementById('btn-levelup').style.display = c.level >= 20 ? 'none' : '';
+      const last = parseJsonField(c.last_level_up, null);
+      document.getElementById('btn-undo-levelup').style.display = last && last.to === c.level ? '' : 'none';
+    }
+
+    function showLevelUpModal() {
+      const c = currentCharacter;
+      const next = c.level + 1;
+      if (next > 20) return;
+      const die = getHitDie(c.class_name);
+      const con = getAbilityMod(c.constitution);
+      const gains = [];
+      if (getProficiencyBonus(next) > getProficiencyBonus(c.level)) gains.push(`Bonus de maîtrise : +${getProficiencyBonus(next)}`);
+      if (isSpellcaster(c.class_name)) {
+        const before = getSpellSlotsTable(c.level, isHalfCaster(c.class_name));
+        getSpellSlotsTable(next, isHalfCaster(c.class_name)).forEach((n, i) => {
+          if (n > before[i]) gains.push(`Emplacements de niveau ${i + 1} : ${before[i]} → ${n}`);
+        });
+      }
+      const prepBefore = getMaxPreparedSpells(c), prepAfter = getMaxPreparedSpells({ ...c, level: next });
+      if (prepAfter > prepBefore) gains.push(`Sorts préparés : ${prepBefore} → ${prepAfter}`);
+      if (getClassKey(c.class_name) === 'mage') gains.push('2 nouveaux sorts à ajouter au grimoire (onglet Sorts)');
+      if (getClassKey(c.class_name) === 'roublard' && next % 2 === 1) gains.push(`Attaque sournoise : ${getSneakAttackDice(next)}`);
+      if (getClassKey(c.class_name) === 'roublard' && next === 6) gains.push('Expertise : deux compétences de plus');
+      if (next === 3 && !c.subclass) gains.push('Choix de la sous-classe');
+      const known = new Set(getAutoFeatures(c).map(f => f.name));
+      getAutoFeatures(c, next).filter(f => !known.has(f.name)).forEach(f => gains.push(`Nouvelle capacité : ${f.name}`));
+
+      const options = '<option value="">—</option>' + Object.entries(ABILITY_LABELS).map(([k, l]) => `<option value="${k}">${l} (${c[k]})</option>`).join('');
+      const epic = next === 19;
+      const asi = isAsiLevel(c.class_name, next) || epic ? `
+        <div class="levelup-box">
+          <div class="character-section-title">${epic ? 'Faveur épique' : 'Amélioration de caractéristique'}</div>
+          <div class="form-group"><label for="levelup-asi-mode">Choix</label>
+            <select id="levelup-asi-mode" onchange="updateLevelUpAsi()">
+              ${epic ? '' : '<option value="two">+2 à une caractéristique</option><option value="split">+1 à deux caractéristiques</option>'}
+              <option value="feat">${epic ? 'Faveur épique ou don' : 'Un don'}</option>
+            </select></div>
+          <div class="form-group" id="levelup-feat-group"><label for="levelup-feat">Nom du don</label><input type="text" id="levelup-feat"></div>
+          <div class="levelup-grid">
+            <div class="form-group"><label for="levelup-ability-1" id="levelup-ability-1-label"></label><select id="levelup-ability-1">${options}</select></div>
+            <div class="form-group" id="levelup-ability-2-group"><label for="levelup-ability-2">+1</label><select id="levelup-ability-2">${options}</select></div>
+          </div>
+        </div>` : '';
+
+      document.getElementById('levelup-title').textContent = `⬆ Passage au niveau ${next}`;
+      document.getElementById('levelup-body').innerHTML = `
+        ${gains.length ? `<ul class="levelup-list">${gains.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>` : ''}
+        <div class="levelup-box">
+          <div class="character-section-title">Points de vie : 1d${die} ${formatMod(con)} (Constitution)</div>
+          <div class="levelup-grid">
+            <div class="form-group"><label for="levelup-roll">Résultat du d${die} (fixe : ${die / 2 + 1})</label><input type="number" id="levelup-roll" min="1" max="${die}" value="${die / 2 + 1}"></div>
+            <div class="form-group"><label for="levelup-bonus">Autre bonus (ex. ténacité naine)</label><input type="number" id="levelup-bonus" min="0" value="0"></div>
+          </div>
+        </div>
+        ${asi}`;
+      if (asi) updateLevelUpAsi();
+      document.getElementById('levelup-modal').classList.add('active');
+    }
+
+    function updateLevelUpAsi() {
+      const mode = document.getElementById('levelup-asi-mode').value;
+      document.getElementById('levelup-feat-group').style.display = mode === 'feat' ? '' : 'none';
+      document.getElementById('levelup-ability-2-group').style.display = mode === 'split' ? '' : 'none';
+      document.getElementById('levelup-ability-1-label').textContent = mode === 'two' ? '+2' : mode === 'split' ? '+1' : '+1 donné par le don (facultatif)';
+    }
+
+    async function confirmLevelUp() {
+      const c = currentCharacter;
+      const next = c.level + 1;
+      const die = getHitDie(c.class_name);
+      const roll = parseInt(document.getElementById('levelup-roll').value);
+      const bonus = parseInt(document.getElementById('levelup-bonus').value) || 0;
+      if (!(roll >= 1 && roll <= die)) return showToast(`Le dé doit être compris entre 1 et ${die}`, 'error');
+
+      const fields = { level: next };
+      const modeEl = document.getElementById('levelup-asi-mode');
+      let features = null;
+      if (modeEl) {
+        const mode = modeEl.value;
+        const a1 = document.getElementById('levelup-ability-1').value;
+        const a2 = document.getElementById('levelup-ability-2').value;
+        const feat = document.getElementById('levelup-feat').value.trim();
+        if (mode !== 'feat' && !a1) return showToast('Choisissez une caractéristique', 'error');
+        if (mode === 'split' && (!a2 || a1 === a2)) return showToast('Choisissez deux caractéristiques différentes', 'error');
+        if (mode === 'feat' && !feat) return showToast('Indiquez le nom du don', 'error');
+        const cap = next === 19 ? 30 : 20;
+        const increases = mode === 'two' ? [[a1, 2]] : mode === 'split' ? [[a1, 1], [a2, 1]] : a1 ? [[a1, 1]] : [];
+        for (const [ability, n] of increases) {
+          if (c[ability] + n > cap) return showToast(`${ABILITY_LABELS[ability]} dépasserait ${cap}`, 'error');
+          fields[ability] = c[ability] + n;
+        }
+        if (mode === 'feat') {
+          features = [...parseJsonField(c.features, []), { id: Date.now().toString(36), name: feat, source: 'Don', max_uses: 0, recharge: 'long', description: '' }];
+          fields.features = features;
+        }
+      }
+
+      // Une hausse du modificateur de Constitution s'applique aussi aux niveaux précédents
+      const oldCon = getAbilityMod(c.constitution);
+      const newCon = getAbilityMod(fields.constitution || c.constitution);
+      const gain = Math.max(1, roll + newCon) + bonus + (newCon - oldCon) * c.level;
+      fields.hp_max = c.hp_max + gain;
+      fields.hp_current = c.hp_current + gain;
+
+      // De quoi annuler : on retient ce qui a été ajouté, pas un instantané complet
+      const undo = { from: c.level, to: next, hp: gain, abilities: {}, feat: features ? features[features.length - 1].id : null };
+      Object.keys(ABILITY_LABELS).forEach(k => { if (k in fields) undo.abilities[k] = fields[k] - c[k]; });
+      fields.last_level_up = undo;
+
+      if (!await saveCharacterFields(fields)) return;
+      closeSheetModal('levelup-modal');
+      renderCharacterSheet();
+      showToast(`Niveau ${next} atteint : +${gain} PV`, 'success');
+    }
+
+    async function undoLevelUp() {
+      const c = currentCharacter;
+      const u = parseJsonField(c.last_level_up, null);
+      if (!u || u.to !== c.level || !confirm(`Revenir au niveau ${u.from} ?`)) return;
+      const hpMax = c.hp_max - u.hp;
+      const fields = {
+        level: u.from,
+        hp_max: hpMax,
+        hp_current: Math.min(hpMax, Math.max(0, c.hp_current - u.hp)),
+        hit_dice_used: Math.min(c.hit_dice_used || 0, u.from),
+        last_level_up: null
+      };
+      Object.entries(u.abilities || {}).forEach(([k, n]) => { fields[k] = c[k] - n; });
+      if (u.feat) fields.features = parseJsonField(c.features, []).filter(f => f.id !== u.feat);
+      if (!await saveCharacterFields(fields)) return;
+      renderCharacterSheet();
+      showToast(`Retour au niveau ${u.from}`, 'info');
     }
 
     function switchCharacterTab(tabName) {
@@ -4904,39 +5507,25 @@
     }
 
     async function confirmLongRest() {
-      if (!confirm('Effectuer un repos long ?\n\nCela restaurera vos PV et tous vos emplacements de sorts.')) return;
+      if (!confirm('Effectuer un repos long ?\n\nCela restaurera vos PV, emplacements de sorts, dés de vie et capacités limitées, et mettra fin à la concentration.')) return;
       await performLongRest();
     }
 
     async function performLongRest() {
       if (!currentCharacter) return;
+      const slots = {};
+      for (const level in characterSpellSlots) slots[level] = { ...characterSpellSlots[level], used: 0 };
 
-      // Restaurer PV
-      currentCharacter.hp_current = currentCharacter.hp_max;
-
-      // Restaurer emplacements
-      for (const level in characterSpellSlots) {
-        characterSpellSlots[level].used = 0;
-      }
-
-      // Sauvegarder
-      const { error } = await db
-        .from('characters')
-        .update({
-          hp_current: currentCharacter.hp_max,
-          spell_slots_used: JSON.stringify(characterSpellSlots)
-        })
-        .eq('id', currentCharacter.id);
-
-      if (error) {
-        console.error('Erreur repos long:', error);
-        alert('Erreur lors du repos long');
-        return;
-      }
-
-      updateHPDisplay();
-      renderSpellSlots();
-      alert('✨ Repos long terminé !\n\nPV et emplacements restaurés.');
+      const ok = await saveCharacterFields({
+        hp_current: currentCharacter.hp_max,
+        spell_slots_used: slots,
+        hit_dice_used: 0,
+        feature_uses: {},
+        concentration_spell: null
+      });
+      if (!ok) return;
+      renderCharacterSheet();
+      showToast('Repos long terminé : tout est restauré', 'success');
     }
 
     function backToCharactersChoice() {
