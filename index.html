@@ -1607,6 +1607,338 @@
       .modal { width: 95% !important; margin: 1rem; }
       textarea#note-content-input { font-size: 1rem; }
     }
+
+    /* ===== FICHE PERSONNAGE ===== */
+    .character-sheet {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .character-header {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      background: var(--bg-dark);
+      padding: 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      flex-wrap: wrap;
+    }
+    .character-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-gold-dark), var(--accent-gold));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--bg-darkest);
+      flex-shrink: 0;
+    }
+    .character-identity { flex: 1; min-width: 150px; }
+    .character-identity h2 {
+      font-size: 1.5rem;
+      color: var(--accent-gold);
+      margin-bottom: 0.25rem;
+    }
+    .character-identity .subtitle { color: var(--text-secondary); font-size: 0.95rem; }
+
+    .character-combat-stats {
+      display: flex;
+      gap: 1.5rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .combat-stat {
+      text-align: center;
+    }
+    .combat-stat-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .combat-stat-value {
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+    .combat-stat-value.gold { color: var(--accent-gold); }
+
+    .character-hp {
+      text-align: center;
+      padding: 0 1rem;
+      border-left: 1px solid var(--border-color);
+    }
+    .hp-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; }
+    .hp-value { font-size: 1.8rem; font-weight: 600; color: var(--accent-green-light); }
+    .hp-value .hp-max { color: var(--text-muted); font-size: 1rem; }
+    .hp-value.damaged { color: var(--accent-gold); }
+    .hp-value.critical { color: var(--accent-red-light); }
+
+    .character-tabs {
+      display: flex;
+      background: var(--bg-dark);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+    }
+    .character-tab {
+      flex: 1;
+      padding: 0.75rem;
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      border-bottom: 2px solid transparent;
+    }
+    .character-tab:hover { color: var(--text-secondary); }
+    .character-tab.active {
+      color: var(--accent-gold);
+      border-bottom-color: var(--accent-gold);
+      background: var(--bg-medium);
+    }
+
+    .character-content { display: none; }
+    .character-content.active { display: block; }
+
+    .character-section-title {
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      color: var(--accent-gold);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.75rem;
+    }
+
+    /* Caractéristiques */
+    .abilities-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .ability-card {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.75rem;
+      text-align: center;
+      transition: border-color 0.2s;
+    }
+    .ability-card.primary {
+      border-color: var(--accent-gold);
+    }
+    .ability-card.primary .ability-name,
+    .ability-card.primary .ability-score,
+    .ability-card.primary .ability-mod {
+      color: var(--accent-gold);
+    }
+    .ability-name {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 0.25rem;
+    }
+    .ability-score {
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+    .ability-mod {
+      font-size: 0.95rem;
+      color: var(--text-secondary);
+    }
+
+    /* Combat info row */
+    .combat-info-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .combat-info-card {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.6rem;
+      text-align: center;
+    }
+    .combat-info-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .combat-info-value {
+      font-size: 1.3rem;
+      font-weight: 600;
+    }
+
+    /* Spellcasting stats */
+    .spellcasting-stats {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.75rem;
+      display: flex;
+      justify-content: space-around;
+      margin-bottom: 1rem;
+    }
+    .spell-stat { text-align: center; }
+    .spell-stat-label { font-size: 0.7rem; color: var(--text-muted); }
+    .spell-stat-value { font-size: 1.3rem; font-weight: 600; color: var(--accent-gold-light); }
+    .spellcasting-stats .divider {
+      width: 1px;
+      background: var(--border-color);
+    }
+
+    /* Emplacements de sorts */
+    .spell-slots-container { margin-bottom: 1rem; }
+    .spell-slot-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: var(--bg-medium);
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 0.5rem;
+    }
+    .spell-slot-level {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      width: 50px;
+      flex-shrink: 0;
+    }
+    .spell-slot-dots {
+      display: flex;
+      gap: 0.4rem;
+      flex: 1;
+    }
+    .spell-slot-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.15s;
+      border: 2px solid var(--text-muted);
+      background: var(--bg-light);
+    }
+    .spell-slot-dot:hover { transform: scale(1.1); }
+    .spell-slot-dot.used {
+      background: var(--accent-gold);
+      border-color: var(--accent-gold);
+    }
+    .spell-slot-count {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      width: 35px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* Bouton repos long */
+    .long-rest-btn {
+      width: 100%;
+      padding: 0.9rem;
+      background: linear-gradient(135deg, var(--accent-gold-dark), var(--accent-gold));
+      border: none;
+      border-radius: 8px;
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--bg-darkest);
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      transition: all 0.2s;
+    }
+    .long-rest-btn:hover {
+      background: linear-gradient(135deg, var(--accent-gold), var(--accent-gold-light));
+    }
+
+    /* Liste de sorts */
+    .spells-section { margin-bottom: 1rem; }
+    .spells-level-header {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+    .cantrips-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .cantrip-tag {
+      background: var(--bg-medium);
+      padding: 0.5rem 0.9rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      border: 1px solid var(--border-color);
+    }
+    .spell-item {
+      background: var(--bg-medium);
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      border: 1px solid var(--border-color);
+      margin-bottom: 0.4rem;
+    }
+    .spell-category-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .spell-category-dot.attack { background: var(--accent-gold); }
+    .spell-category-dot.defense { background: var(--accent-red); }
+    .spell-category-dot.utility { background: var(--accent-green); }
+    .spell-category-dot.heal { background: #4a9b9b; }
+    .spell-name { flex: 1; font-size: 0.9rem; }
+    .spell-info { font-size: 0.8rem; color: var(--text-muted); }
+    .spell-info.concentration { color: var(--accent-gold); }
+
+    /* Compétences */
+    .skills-list { display: flex; flex-direction: column; gap: 0.25rem; }
+    .skill-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--bg-light);
+    }
+    .skill-item:last-child { border-bottom: none; }
+    .skill-name { font-size: 0.9rem; color: var(--text-secondary); }
+    .skill-name.proficient { color: var(--accent-gold); }
+    .skill-name.expertise { color: var(--accent-gold-light); font-weight: 600; }
+    .skill-bonus { font-size: 0.9rem; }
+    .skill-bonus.proficient { color: var(--accent-gold); font-weight: 600; }
+    .skill-bonus.expertise { color: var(--accent-gold-light); font-weight: 600; }
+    .skills-legend {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.75rem;
+    }
+
+    /* Responsive mobile pour fiche personnage */
+    @media (max-width: 600px) {
+      .character-header { flex-direction: column; text-align: center; }
+      .character-identity { text-align: center; }
+      .character-hp { border-left: none; border-top: 1px solid var(--border-color); padding-top: 0.75rem; }
+      .abilities-grid { grid-template-columns: repeat(3, 1fr); }
+      .combat-info-row { grid-template-columns: repeat(4, 1fr); }
+    }
   </style>
 </head>
 <body>
@@ -2020,15 +2352,112 @@
       </div>
     </div>
 
-    <!-- Vue individuelle -->
-    <div id="characters-individual" class="view-content" style="display: none; padding: 2rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <h2 style="color: var(--accent-gold);">🧙 <span id="character-name-title">Mon personnage</span></h2>
-        <button class="btn" onclick="backToCharactersChoice()">← Retour</button>
+    <!-- Vue individuelle - Fiche personnage -->
+    <div id="characters-individual" class="view-content" style="display: none; padding: 1rem;">
+
+      <!-- Message si pas de personnage -->
+      <div id="no-character-message" style="display: none; text-align: center; padding: 3rem;">
+        <p style="font-size: 1.2rem; color: var(--text-secondary); margin-bottom: 1rem;">🧙 Aucun personnage associé</p>
+        <p style="color: var(--text-muted);">Contactez le MJ pour qu'il vous attribue un personnage.</p>
+        <button class="btn" style="margin-top: 1.5rem;" onclick="backToCharactersChoice()">← Retour</button>
       </div>
-      <div class="placeholder-message" style="text-align: center; padding: 3rem; background: var(--bg-medium); border-radius: 8px; border: 1px dashed var(--border-color);">
-        <p style="font-size: 1.2rem; color: var(--text-secondary);">🚧 Construction de la page en cours...</p>
-        <p style="color: var(--text-muted); margin-top: 1rem;">Cette page affichera bientôt la fiche de votre personnage.</p>
+
+      <!-- Fiche personnage -->
+      <div id="character-sheet" class="character-sheet">
+
+        <!-- Header -->
+        <div class="character-header">
+          <div class="character-avatar" id="char-avatar">A</div>
+          <div class="character-identity">
+            <h2 id="char-name">Chargement...</h2>
+            <div class="subtitle"><span id="char-class">-</span> · Niveau <span id="char-level">-</span></div>
+          </div>
+          <div class="character-combat-stats">
+            <div class="combat-stat">
+              <div class="combat-stat-label">CA</div>
+              <div class="combat-stat-value" id="char-ac">-</div>
+            </div>
+            <div class="combat-stat">
+              <div class="combat-stat-label">Init</div>
+              <div class="combat-stat-value" id="char-init">-</div>
+            </div>
+            <div class="combat-stat">
+              <div class="combat-stat-label">Vitesse</div>
+              <div class="combat-stat-value" id="char-speed">-</div>
+            </div>
+            <div class="combat-stat">
+              <div class="combat-stat-label">Maîtrise</div>
+              <div class="combat-stat-value gold" id="char-proficiency">-</div>
+            </div>
+          </div>
+          <div class="character-hp">
+            <div class="hp-label">Points de vie</div>
+            <div class="hp-value" id="char-hp" onclick="openHPModal()">
+              <span id="char-hp-current">-</span><span class="hp-max">/<span id="char-hp-max">-</span></span>
+            </div>
+          </div>
+          <button class="btn" onclick="backToCharactersChoice()">← Retour</button>
+        </div>
+
+        <!-- Onglets -->
+        <div class="character-tabs">
+          <button class="character-tab active" onclick="switchCharacterTab('stats')">Stats</button>
+          <button class="character-tab" onclick="switchCharacterTab('spells')">Sorts</button>
+          <button class="character-tab" onclick="switchCharacterTab('skills')">Compétences</button>
+        </div>
+
+        <!-- Contenu Stats -->
+        <div id="char-tab-stats" class="character-content active">
+          <div class="character-section-title">Caractéristiques</div>
+          <div class="abilities-grid" id="abilities-grid">
+            <!-- Rempli par JS -->
+          </div>
+
+          <div id="spellcasting-section" style="display: none;">
+            <div class="character-section-title">Incantation</div>
+            <div class="spellcasting-stats">
+              <div class="spell-stat">
+                <div class="spell-stat-label">Attaque de sort</div>
+                <div class="spell-stat-value" id="char-spell-attack">-</div>
+              </div>
+              <div class="divider"></div>
+              <div class="spell-stat">
+                <div class="spell-stat-label">DD Sauvegarde</div>
+                <div class="spell-stat-value" id="char-spell-dc">-</div>
+              </div>
+            </div>
+
+            <div class="character-section-title">Emplacements de sorts</div>
+            <div class="spell-slots-container" id="spell-slots-container">
+              <!-- Rempli par JS -->
+            </div>
+          </div>
+
+          <button class="long-rest-btn" onclick="confirmLongRest()">⏾ Repos long</button>
+        </div>
+
+        <!-- Contenu Sorts -->
+        <div id="char-tab-spells" class="character-content">
+          <div id="spells-list-container">
+            <!-- Rempli par JS -->
+          </div>
+          <div id="no-spells-message" style="display: none; text-align: center; padding: 2rem; color: var(--text-muted);">
+            Ce personnage n'a pas de sorts.
+          </div>
+        </div>
+
+        <!-- Contenu Compétences -->
+        <div id="char-tab-skills" class="character-content">
+          <div class="character-section-title">Compétences</div>
+          <div class="skills-list" id="skills-list">
+            <!-- Rempli par JS -->
+          </div>
+          <div class="skills-legend">
+            <span style="color: var(--accent-gold);">●</span> Maîtrise &nbsp;
+            <span style="color: var(--accent-gold-light);">★</span> Expertise (×2)
+          </div>
+        </div>
+
       </div>
     </div>
   </div>
@@ -2830,14 +3259,474 @@
       }
     }
 
-    function showMyCharacter() {
+    // ========== FICHE PERSONNAGE ==========
+    let currentCharacter = null;
+    let characterSpellSlots = {}; // {level: {used: n, max: m}}
+
+    async function showMyCharacter() {
       document.getElementById('characters-choice').style.display = 'none';
       document.getElementById('characters-global').style.display = 'none';
       document.getElementById('characters-individual').style.display = 'block';
-      // Afficher le nom du personnage
-      if (currentUser && currentUser.character_name) {
-        document.getElementById('character-name-title').textContent = currentUser.character_name;
+
+      await loadMyCharacter();
+    }
+
+    async function loadMyCharacter() {
+      if (!currentUser) return;
+
+      // Charger le personnage associé à l'utilisateur
+      const { data: character, error } = await db
+        .from('characters')
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .single();
+
+      if (error || !character) {
+        // Pas de personnage trouvé
+        document.getElementById('no-character-message').style.display = 'block';
+        document.getElementById('character-sheet').style.display = 'none';
+        return;
       }
+
+      currentCharacter = character;
+      document.getElementById('no-character-message').style.display = 'none';
+      document.getElementById('character-sheet').style.display = 'flex';
+
+      renderCharacterSheet();
+    }
+
+    function renderCharacterSheet() {
+      if (!currentCharacter) return;
+      const c = currentCharacter;
+
+      // Header
+      document.getElementById('char-avatar').textContent = (c.name || '?')[0].toUpperCase();
+      document.getElementById('char-name').textContent = c.name || 'Sans nom';
+      document.getElementById('char-class').textContent = c.class_name + (c.subclass ? ` (${c.subclass})` : '');
+      document.getElementById('char-level').textContent = c.level || 1;
+
+      // Combat stats
+      const profBonus = getProficiencyBonus(c.level);
+      document.getElementById('char-ac').textContent = c.armor_class || '-';
+      document.getElementById('char-init').textContent = formatMod(getAbilityMod(c.dexterity));
+      document.getElementById('char-speed').textContent = (c.speed || 9) + 'm';
+      document.getElementById('char-proficiency').textContent = '+' + profBonus;
+
+      // HP
+      updateHPDisplay();
+
+      // Abilities
+      renderAbilities();
+
+      // Spellcasting
+      if (isSpellcaster(c.class_name)) {
+        document.getElementById('spellcasting-section').style.display = 'block';
+        const spellMod = getSpellcastingMod(c);
+        document.getElementById('char-spell-attack').textContent = '+' + (spellMod + profBonus);
+        document.getElementById('char-spell-dc').textContent = 8 + spellMod + profBonus;
+        renderSpellSlots();
+      } else {
+        document.getElementById('spellcasting-section').style.display = 'none';
+      }
+
+      // Skills
+      renderSkills();
+
+      // Spells
+      renderSpells();
+    }
+
+    function getAbilityMod(score) {
+      return Math.floor((score - 10) / 2);
+    }
+
+    function formatMod(mod) {
+      return mod >= 0 ? '+' + mod : mod.toString();
+    }
+
+    function getProficiencyBonus(level) {
+      return 2 + Math.floor((level - 1) / 4);
+    }
+
+    function isSpellcaster(className) {
+      const casters = ['mage', 'wizard', 'sorcier', 'sorcerer', 'clerc', 'cleric', 'paladin', 'druide', 'druid', 'barde', 'bard', 'occultiste', 'warlock', 'rôdeur', 'ranger', 'magicien'];
+      return casters.some(c => className?.toLowerCase().includes(c));
+    }
+
+    function isHalfCaster(className) {
+      const halfCasters = ['paladin', 'rôdeur', 'ranger'];
+      return halfCasters.some(c => className?.toLowerCase().includes(c));
+    }
+
+    function getSpellcastingMod(character) {
+      const className = character.class_name?.toLowerCase() || '';
+      if (className.includes('mage') || className.includes('wizard') || className.includes('magicien')) {
+        return getAbilityMod(character.intelligence);
+      } else if (className.includes('clerc') || className.includes('cleric') || className.includes('druide') || className.includes('druid') || className.includes('rôdeur') || className.includes('ranger')) {
+        return getAbilityMod(character.wisdom);
+      } else if (className.includes('paladin') || className.includes('barde') || className.includes('bard') || className.includes('sorcier') || className.includes('sorcerer') || className.includes('occultiste') || className.includes('warlock')) {
+        return getAbilityMod(character.charisma);
+      }
+      return getAbilityMod(character.intelligence);
+    }
+
+    function getSpellSlotsTable(level, isHalf) {
+      // Tables d'emplacements D&D 5e 2024
+      const fullCaster = {
+        1: [2,0,0,0,0,0,0,0,0],
+        2: [3,0,0,0,0,0,0,0,0],
+        3: [4,2,0,0,0,0,0,0,0],
+        4: [4,3,0,0,0,0,0,0,0],
+        5: [4,3,2,0,0,0,0,0,0],
+        6: [4,3,3,0,0,0,0,0,0],
+        7: [4,3,3,1,0,0,0,0,0],
+        8: [4,3,3,2,0,0,0,0,0],
+        9: [4,3,3,3,1,0,0,0,0],
+        10: [4,3,3,3,2,0,0,0,0],
+        11: [4,3,3,3,2,1,0,0,0],
+        12: [4,3,3,3,2,1,0,0,0],
+        13: [4,3,3,3,2,1,1,0,0],
+        14: [4,3,3,3,2,1,1,0,0],
+        15: [4,3,3,3,2,1,1,1,0],
+        16: [4,3,3,3,2,1,1,1,0],
+        17: [4,3,3,3,2,1,1,1,1],
+        18: [4,3,3,3,3,1,1,1,1],
+        19: [4,3,3,3,3,2,1,1,1],
+        20: [4,3,3,3,3,2,2,1,1]
+      };
+      const halfCaster = {
+        1: [0,0,0,0,0],
+        2: [2,0,0,0,0],
+        3: [3,0,0,0,0],
+        4: [3,0,0,0,0],
+        5: [4,2,0,0,0],
+        6: [4,2,0,0,0],
+        7: [4,3,0,0,0],
+        8: [4,3,0,0,0],
+        9: [4,3,2,0,0],
+        10: [4,3,2,0,0],
+        11: [4,3,3,0,0],
+        12: [4,3,3,0,0],
+        13: [4,3,3,1,0],
+        14: [4,3,3,1,0],
+        15: [4,3,3,2,0],
+        16: [4,3,3,2,0],
+        17: [4,3,3,3,1],
+        18: [4,3,3,3,1],
+        19: [4,3,3,3,2],
+        20: [4,3,3,3,2]
+      };
+      return isHalf ? halfCaster[level] || [0,0,0,0,0] : fullCaster[level] || [0,0,0,0,0,0,0,0,0];
+    }
+
+    function renderAbilities() {
+      const c = currentCharacter;
+      const spellAbility = getSpellcastingAbility(c.class_name);
+      const abilities = [
+        { key: 'strength', name: 'FOR', score: c.strength },
+        { key: 'dexterity', name: 'DEX', score: c.dexterity },
+        { key: 'constitution', name: 'CON', score: c.constitution },
+        { key: 'intelligence', name: 'INT', score: c.intelligence },
+        { key: 'wisdom', name: 'SAG', score: c.wisdom },
+        { key: 'charisma', name: 'CHA', score: c.charisma }
+      ];
+
+      const grid = document.getElementById('abilities-grid');
+      grid.innerHTML = abilities.map(a => {
+        const isPrimary = spellAbility === a.key;
+        const mod = getAbilityMod(a.score);
+        return `
+          <div class="ability-card ${isPrimary ? 'primary' : ''}">
+            <div class="ability-name">${a.name}${isPrimary ? ' ★' : ''}</div>
+            <div class="ability-score">${a.score}</div>
+            <div class="ability-mod">${formatMod(mod)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getSpellcastingAbility(className) {
+      const cn = className?.toLowerCase() || '';
+      if (cn.includes('mage') || cn.includes('wizard') || cn.includes('magicien')) return 'intelligence';
+      if (cn.includes('clerc') || cn.includes('cleric') || cn.includes('druide') || cn.includes('druid') || cn.includes('rôdeur') || cn.includes('ranger')) return 'wisdom';
+      if (cn.includes('paladin') || cn.includes('barde') || cn.includes('sorcier') || cn.includes('occultiste') || cn.includes('warlock')) return 'charisma';
+      return null;
+    }
+
+    function renderSpellSlots() {
+      const c = currentCharacter;
+      const isHalf = isHalfCaster(c.class_name);
+      const slots = getSpellSlotsTable(c.level, isHalf);
+      const maxLevel = isHalf ? 5 : 9;
+
+      // Initialiser characterSpellSlots depuis les données sauvegardées ou par défaut
+      if (c.spell_slots_used) {
+        characterSpellSlots = JSON.parse(c.spell_slots_used);
+      } else {
+        characterSpellSlots = {};
+        for (let i = 0; i < slots.length; i++) {
+          if (slots[i] > 0) {
+            characterSpellSlots[i + 1] = { used: 0, max: slots[i] };
+          }
+        }
+      }
+
+      const container = document.getElementById('spell-slots-container');
+      let html = '';
+
+      for (let level = 1; level <= maxLevel; level++) {
+        const maxSlots = slots[level - 1];
+        if (maxSlots === 0) continue;
+
+        const usedSlots = characterSpellSlots[level]?.used || 0;
+        characterSpellSlots[level] = { used: usedSlots, max: maxSlots };
+
+        let dots = '';
+        for (let i = 0; i < maxSlots; i++) {
+          const isUsed = i < (maxSlots - usedSlots); // Les premiers points sont les disponibles
+          dots += `<div class="spell-slot-dot ${isUsed ? 'used' : ''}" onclick="toggleSpellSlot(${level}, ${i})"></div>`;
+        }
+
+        html += `
+          <div class="spell-slot-row">
+            <div class="spell-slot-level">Niv. ${level}</div>
+            <div class="spell-slot-dots">${dots}</div>
+            <div class="spell-slot-count">${maxSlots - usedSlots}/${maxSlots}</div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    async function toggleSpellSlot(level, index) {
+      if (!characterSpellSlots[level]) return;
+
+      const slot = characterSpellSlots[level];
+      const availableSlots = slot.max - slot.used;
+
+      // Clic = utiliser/récupérer un emplacement
+      if (index < availableSlots) {
+        // On clique sur un slot disponible → l'utiliser
+        slot.used++;
+      } else {
+        // On clique sur un slot utilisé → le récupérer
+        slot.used = Math.max(0, slot.used - 1);
+      }
+
+      renderSpellSlots();
+      await saveSpellSlots();
+    }
+
+    async function saveSpellSlots() {
+      if (!currentCharacter) return;
+
+      const { error } = await db
+        .from('characters')
+        .update({ spell_slots_used: JSON.stringify(characterSpellSlots) })
+        .eq('id', currentCharacter.id);
+
+      if (error) console.error('Erreur sauvegarde emplacements:', error);
+    }
+
+    function renderSkills() {
+      const c = currentCharacter;
+      const profBonus = getProficiencyBonus(c.level);
+
+      const skillsData = [
+        { name: 'Acrobaties', ability: 'dexterity' },
+        { name: 'Arcanes', ability: 'intelligence' },
+        { name: 'Athlétisme', ability: 'strength' },
+        { name: 'Discrétion', ability: 'dexterity' },
+        { name: 'Dressage', ability: 'wisdom' },
+        { name: 'Escamotage', ability: 'dexterity' },
+        { name: 'Histoire', ability: 'intelligence' },
+        { name: 'Intimidation', ability: 'charisma' },
+        { name: 'Intuition', ability: 'wisdom' },
+        { name: 'Investigation', ability: 'intelligence' },
+        { name: 'Médecine', ability: 'wisdom' },
+        { name: 'Nature', ability: 'intelligence' },
+        { name: 'Perception', ability: 'wisdom' },
+        { name: 'Persuasion', ability: 'charisma' },
+        { name: 'Religion', ability: 'intelligence' },
+        { name: 'Représentation', ability: 'charisma' },
+        { name: 'Survie', ability: 'wisdom' },
+        { name: 'Tromperie', ability: 'charisma' }
+      ];
+
+      const proficiencies = c.skill_proficiencies ? JSON.parse(c.skill_proficiencies) : [];
+      const expertises = c.skill_expertises ? JSON.parse(c.skill_expertises) : [];
+
+      const list = document.getElementById('skills-list');
+      list.innerHTML = skillsData.map(skill => {
+        const abilityScore = c[skill.ability] || 10;
+        const mod = getAbilityMod(abilityScore);
+        const isProficient = proficiencies.includes(skill.name);
+        const isExpertise = expertises.includes(skill.name);
+
+        let bonus = mod;
+        if (isExpertise) {
+          bonus += profBonus * 2;
+        } else if (isProficient) {
+          bonus += profBonus;
+        }
+
+        const nameClass = isExpertise ? 'expertise' : (isProficient ? 'proficient' : '');
+        const prefix = isExpertise ? '★ ' : (isProficient ? '● ' : '');
+
+        return `
+          <div class="skill-item">
+            <span class="skill-name ${nameClass}">${prefix}${skill.name}</span>
+            <span class="skill-bonus ${nameClass}">${formatMod(bonus)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSpells() {
+      const c = currentCharacter;
+
+      if (!c.spells || c.spells === '[]') {
+        document.getElementById('spells-list-container').style.display = 'none';
+        document.getElementById('no-spells-message').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('spells-list-container').style.display = 'block';
+      document.getElementById('no-spells-message').style.display = 'none';
+
+      const spells = JSON.parse(c.spells);
+      const spellsByLevel = {};
+
+      spells.forEach(spell => {
+        const lvl = spell.level || 0;
+        if (!spellsByLevel[lvl]) spellsByLevel[lvl] = [];
+        spellsByLevel[lvl].push(spell);
+      });
+
+      let html = '';
+
+      // Cantrips
+      if (spellsByLevel[0]) {
+        html += `
+          <div class="spells-section">
+            <div class="spells-level-header">Cantrips</div>
+            <div class="cantrips-list">
+              ${spellsByLevel[0].map(s => `<div class="cantrip-tag">${s.name}</div>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // Sorts par niveau
+      for (let level = 1; level <= 9; level++) {
+        if (!spellsByLevel[level]) continue;
+        html += `
+          <div class="spells-section">
+            <div class="spells-level-header">Niveau ${level}</div>
+            ${spellsByLevel[level].map(s => {
+              const catClass = s.category?.toLowerCase() || 'utility';
+              return `
+                <div class="spell-item">
+                  <div class="spell-category-dot ${catClass}"></div>
+                  <div class="spell-name">${s.name}</div>
+                  <div class="spell-info ${s.concentration ? 'concentration' : ''}">${s.concentration ? '● Concentration' : (s.action || '')}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      document.getElementById('spells-list-container').innerHTML = html;
+    }
+
+    function switchCharacterTab(tabName) {
+      document.querySelectorAll('.character-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.character-content').forEach(c => c.classList.remove('active'));
+
+      document.querySelector(`.character-tab[onclick*="${tabName}"]`).classList.add('active');
+      document.getElementById(`char-tab-${tabName}`).classList.add('active');
+    }
+
+    function updateHPDisplay() {
+      if (!currentCharacter) return;
+      const current = currentCharacter.hp_current;
+      const max = currentCharacter.hp_max;
+
+      document.getElementById('char-hp-current').textContent = current;
+      document.getElementById('char-hp-max').textContent = max;
+
+      const hpEl = document.getElementById('char-hp');
+      hpEl.classList.remove('damaged', 'critical');
+
+      const ratio = current / max;
+      if (ratio <= 0.25) {
+        hpEl.classList.add('critical');
+      } else if (ratio < 1) {
+        hpEl.classList.add('damaged');
+      }
+    }
+
+    function openHPModal() {
+      if (!currentCharacter) return;
+      const newHP = prompt(`Points de vie (max: ${currentCharacter.hp_max})`, currentCharacter.hp_current);
+      if (newHP !== null) {
+        const val = parseInt(newHP);
+        if (!isNaN(val) && val >= 0 && val <= currentCharacter.hp_max) {
+          updateHP(val);
+        }
+      }
+    }
+
+    async function updateHP(newValue) {
+      if (!currentCharacter) return;
+
+      currentCharacter.hp_current = newValue;
+      updateHPDisplay();
+
+      const { error } = await db
+        .from('characters')
+        .update({ hp_current: newValue })
+        .eq('id', currentCharacter.id);
+
+      if (error) console.error('Erreur mise à jour PV:', error);
+    }
+
+    async function confirmLongRest() {
+      if (!confirm('Effectuer un repos long ?\n\nCela restaurera vos PV et tous vos emplacements de sorts.')) return;
+      await performLongRest();
+    }
+
+    async function performLongRest() {
+      if (!currentCharacter) return;
+
+      // Restaurer PV
+      currentCharacter.hp_current = currentCharacter.hp_max;
+
+      // Restaurer emplacements
+      for (const level in characterSpellSlots) {
+        characterSpellSlots[level].used = 0;
+      }
+
+      // Sauvegarder
+      const { error } = await db
+        .from('characters')
+        .update({
+          hp_current: currentCharacter.hp_max,
+          spell_slots_used: JSON.stringify(characterSpellSlots)
+        })
+        .eq('id', currentCharacter.id);
+
+      if (error) {
+        console.error('Erreur repos long:', error);
+        alert('Erreur lors du repos long');
+        return;
+      }
+
+      updateHPDisplay();
+      renderSpellSlots();
+      alert('✨ Repos long terminé !\n\nPV et emplacements restaurés.');
     }
 
     function backToCharactersChoice() {
