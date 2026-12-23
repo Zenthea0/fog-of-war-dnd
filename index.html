@@ -76,7 +76,7 @@
     .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.75rem; }
     .btn-icon { width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
 
-    input[type="text"], input[type="password"], input[type="number"], select {
+    input[type="text"], input[type="search"], input[type="password"], input[type="number"], select {
       font-family: var(--font-body);
       font-size: 1rem;
       padding: 0.6rem 0.8rem;
@@ -2837,6 +2837,7 @@
             <div class="character-section-title">Équipement</div>
             <button class="btn btn-sm btn-primary" onclick="showItemModal()">+ Ajouter un objet</button>
           </div>
+          <input type="search" id="inventory-search" placeholder="🔍 Rechercher un objet ou un effet..." aria-label="Rechercher dans l'équipement" oninput="renderInventory()" style="width: 100%; margin-bottom: 0.75rem;">
           <div id="inventory-list"><!-- Rempli par JS --></div>
         </div>
 
@@ -3928,6 +3929,7 @@
 
       currentCharacter = character;
       characterSpellSlots = {}; // Reset pour le nouveau personnage
+      document.getElementById('inventory-search').value = '';
       document.getElementById('no-character-message').style.display = 'none';
       document.getElementById('character-sheet').style.display = 'flex';
 
@@ -5212,11 +5214,23 @@
     }
 
     // ---------- Équipement ----------
+    // Minuscules, sans accents, ligatures développées : "epee" trouve "Épée"
+    function normalizeSearch(text) {
+      return (text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/’/g, "'");
+    }
+
     function renderInventory() {
       const items = parseJsonField(currentCharacter.inventory, []);
-      document.getElementById('inventory-list').innerHTML = items.length === 0
-        ? '<p class="sheet-empty">Aucun objet.</p>'
-        : items.map((it, i) => `
+      const words = normalizeSearch(document.getElementById('inventory-search').value).split(/\s+/).filter(Boolean);
+      // On garde l'index d'origine : les boutons doivent viser le bon objet même filtré
+      const shown = items.map((it, i) => ({ it, i })).filter(({ it }) => {
+        const text = normalizeSearch(it.name + ' ' + (it.description || ''));
+        return words.every(w => text.includes(w));
+      });
+      document.getElementById('inventory-list').innerHTML = shown.length === 0
+        ? `<p class="sheet-empty">${items.length === 0 ? 'Aucun objet.' : 'Aucun objet ne correspond à la recherche.'}</p>`
+        : shown.map(({ it, i }) => `
           <div class="sheet-card">
             <div class="sheet-card-head">
               <span class="sheet-card-title">${escapeHtml(it.name)}</span>
@@ -5260,6 +5274,7 @@
       if (editingIndex >= 0) items[editingIndex] = item; else items.push(item);
       if (!await saveCharacterFields({ inventory: items })) return;
       closeSheetModal('item-modal');
+      if (editingIndex < 0) document.getElementById('inventory-search').value = ''; // montrer l'objet ajouté
       renderInventory();
       showToast(`"${name}" enregistré`, 'success');
     }
