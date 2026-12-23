@@ -2124,6 +2124,111 @@
       color: var(--accent-red-light);
     }
 
+    /* Indicateur de concentration */
+    .concentration-indicator {
+      background: linear-gradient(135deg, var(--accent-gold-dark) 0%, var(--accent-gold) 100%);
+      color: white;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      animation: pulse-glow 2s infinite;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 5px var(--accent-gold-dark); }
+      50% { box-shadow: 0 0 15px var(--accent-gold); }
+    }
+    .concentration-indicator .spell-name {
+      font-weight: 600;
+      flex: 1;
+    }
+    .concentration-indicator .btn-end {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .concentration-indicator .btn-end:hover {
+      background: rgba(255,255,255,0.3);
+    }
+
+    /* Armes */
+    .weapons-section {
+      margin-top: 1rem;
+    }
+    .weapon-item {
+      background: var(--bg-medium);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.75rem;
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .weapon-item:hover {
+      border-color: var(--accent-gold-dark);
+    }
+    .weapon-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+    .weapon-name {
+      font-weight: 500;
+    }
+    .weapon-type {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .weapon-stats {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+    }
+    .weapon-attack {
+      background: var(--accent-green);
+      color: white;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .weapon-damage {
+      font-weight: 500;
+      color: var(--accent-red-light);
+    }
+    .add-weapon-btn {
+      width: 100%;
+      padding: 0.6rem;
+      border: 2px dashed var(--border-color);
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .add-weapon-btn:hover {
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+    }
+
+    /* Taille du personnage */
+    .char-size-badge {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.4rem;
+      background: var(--bg-light);
+      border-radius: 3px;
+      color: var(--text-muted);
+      margin-left: 0.5rem;
+    }
+
     /* Responsive mobile pour fiche personnage */
     @media (max-width: 600px) {
       .character-header { flex-direction: column; text-align: center; }
@@ -2563,7 +2668,7 @@
           <div class="character-avatar" id="char-avatar">A</div>
           <div class="character-identity">
             <h2 id="char-name">Chargement...</h2>
-            <div class="subtitle"><span id="char-class">-</span> · Niveau <span id="char-level">-</span></div>
+            <div class="subtitle"><span id="char-class">-</span> · Niveau <span id="char-level">-</span><span id="char-size" class="char-size-badge"></span></div>
           </div>
           <div class="character-combat-stats">
             <div class="combat-stat">
@@ -2595,6 +2700,7 @@
         <!-- Onglets -->
         <div class="character-tabs">
           <button class="character-tab active" onclick="switchCharacterTab('stats')">Stats</button>
+          <button class="character-tab" onclick="switchCharacterTab('combat')">Combat</button>
           <button class="character-tab" onclick="switchCharacterTab('spells')">Sorts</button>
           <button class="character-tab" onclick="switchCharacterTab('skills')">Compétences</button>
         </div>
@@ -2632,6 +2738,22 @@
           </div>
 
           <button class="long-rest-btn" onclick="confirmLongRest()">⏾ Repos long</button>
+        </div>
+
+        <!-- Contenu Combat -->
+        <div id="char-tab-combat" class="character-content">
+          <!-- Indicateur de concentration -->
+          <div id="concentration-indicator" class="concentration-indicator" style="display: none;">
+            <span>🎯 Concentration :</span>
+            <span class="spell-name" id="concentration-spell-name">-</span>
+            <button class="btn-end" onclick="endConcentration()">Terminer</button>
+          </div>
+
+          <div class="character-section-title">Armes</div>
+          <div id="weapons-list" class="weapons-section">
+            <!-- Rempli par JS -->
+          </div>
+          <button class="add-weapon-btn" onclick="showAddWeaponModal()">+ Ajouter une arme</button>
         </div>
 
         <!-- Contenu Sorts -->
@@ -3113,6 +3235,82 @@
       <div class="modal-footer">
         <button class="btn" onclick="closeAddSpellModal()">Annuler</button>
         <button class="btn btn-primary" onclick="saveNewSpell()">Ajouter le sort</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ajouter une arme -->
+  <div class="modal-overlay" id="add-weapon-modal">
+    <div class="modal" style="width: 450px; max-width: 95%;">
+      <div class="modal-header">
+        <h3 id="weapon-modal-title">Ajouter une arme</h3>
+        <button class="btn btn-sm" onclick="closeAddWeaponModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Nom de l'arme *</label>
+          <input type="text" id="new-weapon-name" placeholder="Ex: Épée longue" style="width: 100%;">
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select id="new-weapon-type" style="width: 100%;">
+            <option value="melee">Corps à corps</option>
+            <option value="ranged">À distance</option>
+            <option value="thrown">Lancer</option>
+          </select>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="form-group">
+            <label>Dégâts *</label>
+            <input type="text" id="new-weapon-damage" placeholder="Ex: 1d8" style="width: 100%;">
+          </div>
+          <div class="form-group">
+            <label>Type de dégâts</label>
+            <select id="new-weapon-damage-type" style="width: 100%;">
+              <option value="tranchant">Tranchant</option>
+              <option value="perforant">Perforant</option>
+              <option value="contondant">Contondant</option>
+              <option value="feu">Feu</option>
+              <option value="froid">Froid</option>
+              <option value="foudre">Foudre</option>
+              <option value="radiant">Radiant</option>
+              <option value="nécrotique">Nécrotique</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Caractéristique utilisée</label>
+          <select id="new-weapon-ability" style="width: 100%;">
+            <option value="strength">Force</option>
+            <option value="dexterity">Dextérité</option>
+            <option value="finesse">Finesse (FOR ou DEX)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Propriétés</label>
+          <input type="text" id="new-weapon-properties" placeholder="Ex: Polyvalente (1d10), Lourde" style="width: 100%;">
+        </div>
+        <div style="display: flex; gap: 1rem; margin-bottom: 0.75rem;">
+          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+            <input type="checkbox" id="new-weapon-proficient" checked> Maîtrise
+          </label>
+          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+            <input type="checkbox" id="new-weapon-magic"> Magique
+          </label>
+        </div>
+        <div class="form-group">
+          <label>Bonus magique</label>
+          <select id="new-weapon-magic-bonus" style="width: 100%;">
+            <option value="0">+0</option>
+            <option value="1">+1</option>
+            <option value="2">+2</option>
+            <option value="3">+3</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeAddWeaponModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveNewWeapon()">Ajouter l'arme</button>
       </div>
     </div>
   </div>
@@ -3642,6 +3840,15 @@
 
       // Spells
       renderSpells();
+
+      // Weapons
+      renderWeapons();
+
+      // Concentration
+      renderConcentration();
+
+      // Size
+      renderSize();
     }
 
     function getAbilityMod(score) {
@@ -3950,6 +4157,11 @@
     let preparedSpells = [];
     let allSpells = []; // Pour référencer par index
     let currentSpellIndex = -1; // Index du sort actuellement affiché dans la modal
+
+    // Variables pour les armes et concentration
+    let allWeapons = [];
+    let currentWeaponIndex = -1;
+    let concentrationSpell = null; // Sort en concentration active
 
     function getMaxPreparedSpells(character) {
       const cn = character.class_name?.toLowerCase() || '';
@@ -4369,6 +4581,274 @@
       closeAddSpellModal();
       renderSpells();
       showToast(`Sort "${name}" ajouté !`, 'success');
+    }
+
+    // ========== ARMES ==========
+    function renderWeapons() {
+      const c = currentCharacter;
+      allWeapons = parseJsonField(c.weapons, []);
+
+      const container = document.getElementById('weapons-list');
+
+      if (allWeapons.length === 0) {
+        container.innerHTML = '<p style="color: var(--text-muted); text-align: center; padding: 1rem;">Aucune arme équipée</p>';
+        return;
+      }
+
+      const profBonus = getProficiencyBonus(c.level);
+
+      container.innerHTML = allWeapons.map((weapon, index) => {
+        // Calculer le bonus d'attaque
+        let abilityMod = 0;
+        if (weapon.ability === 'finesse') {
+          // Prendre le meilleur entre FOR et DEX
+          abilityMod = Math.max(getAbilityMod(c.strength), getAbilityMod(c.dexterity));
+        } else if (weapon.ability === 'dexterity') {
+          abilityMod = getAbilityMod(c.dexterity);
+        } else {
+          abilityMod = getAbilityMod(c.strength);
+        }
+
+        const magicBonus = parseInt(weapon.magic_bonus) || 0;
+        const attackBonus = abilityMod + (weapon.proficient ? profBonus : 0) + magicBonus;
+        const damageBonus = abilityMod + magicBonus;
+
+        const typeLabel = weapon.type === 'ranged' ? 'À distance' : (weapon.type === 'thrown' ? 'Lancer' : 'Corps à corps');
+
+        return `
+          <div class="weapon-item" onclick="showWeaponDetails(${index})">
+            <div class="weapon-info">
+              <span class="weapon-name">${weapon.name}${magicBonus > 0 ? ` +${magicBonus}` : ''}</span>
+              <span class="weapon-type">${typeLabel}${weapon.properties ? ' · ' + weapon.properties : ''}</span>
+            </div>
+            <div class="weapon-stats">
+              <span class="weapon-attack">+${attackBonus}</span>
+              <span class="weapon-damage">${weapon.damage}${damageBonus !== 0 ? (damageBonus > 0 ? '+' : '') + damageBonus : ''} ${weapon.damage_type || ''}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function showWeaponDetails(index) {
+      currentWeaponIndex = index;
+      const weapon = allWeapons[index];
+      if (!weapon) return;
+
+      // Pour l'instant, on édite directement
+      editWeapon(index);
+    }
+
+    function editWeapon(index) {
+      const weapon = allWeapons[index];
+      if (!weapon) return;
+
+      document.getElementById('new-weapon-name').value = weapon.name || '';
+      document.getElementById('new-weapon-type').value = weapon.type || 'melee';
+      document.getElementById('new-weapon-damage').value = weapon.damage || '';
+      document.getElementById('new-weapon-damage-type').value = weapon.damage_type || 'tranchant';
+      document.getElementById('new-weapon-ability').value = weapon.ability || 'strength';
+      document.getElementById('new-weapon-properties').value = weapon.properties || '';
+      document.getElementById('new-weapon-proficient').checked = weapon.proficient !== false;
+      document.getElementById('new-weapon-magic').checked = weapon.magic || false;
+      document.getElementById('new-weapon-magic-bonus').value = weapon.magic_bonus || '0';
+
+      document.getElementById('weapon-modal-title').textContent = 'Modifier l\'arme';
+      document.querySelector('#add-weapon-modal .btn-primary').textContent = 'Sauvegarder';
+      document.querySelector('#add-weapon-modal .btn-primary').onclick = () => saveEditedWeapon(index);
+
+      // Ajouter bouton supprimer
+      const footer = document.querySelector('#add-weapon-modal .modal-footer');
+      if (!document.getElementById('delete-weapon-btn')) {
+        const deleteBtn = document.createElement('button');
+        deleteBtn.id = 'delete-weapon-btn';
+        deleteBtn.className = 'btn';
+        deleteBtn.style.color = 'var(--accent-red-light)';
+        deleteBtn.textContent = '🗑️ Supprimer';
+        deleteBtn.onclick = () => confirmDeleteWeapon(index);
+        footer.insertBefore(deleteBtn, footer.firstChild);
+      }
+
+      document.getElementById('add-weapon-modal').classList.add('active');
+    }
+
+    function showAddWeaponModal() {
+      document.getElementById('new-weapon-name').value = '';
+      document.getElementById('new-weapon-type').value = 'melee';
+      document.getElementById('new-weapon-damage').value = '';
+      document.getElementById('new-weapon-damage-type').value = 'tranchant';
+      document.getElementById('new-weapon-ability').value = 'strength';
+      document.getElementById('new-weapon-properties').value = '';
+      document.getElementById('new-weapon-proficient').checked = true;
+      document.getElementById('new-weapon-magic').checked = false;
+      document.getElementById('new-weapon-magic-bonus').value = '0';
+
+      document.getElementById('weapon-modal-title').textContent = 'Ajouter une arme';
+      document.querySelector('#add-weapon-modal .btn-primary').textContent = 'Ajouter l\'arme';
+      document.querySelector('#add-weapon-modal .btn-primary').onclick = saveNewWeapon;
+
+      // Supprimer le bouton delete si présent
+      const deleteBtn = document.getElementById('delete-weapon-btn');
+      if (deleteBtn) deleteBtn.remove();
+
+      document.getElementById('add-weapon-modal').classList.add('active');
+    }
+
+    function closeAddWeaponModal() {
+      document.getElementById('add-weapon-modal').classList.remove('active');
+      currentWeaponIndex = -1;
+    }
+
+    async function saveNewWeapon() {
+      const name = document.getElementById('new-weapon-name').value.trim();
+      const damage = document.getElementById('new-weapon-damage').value.trim();
+
+      if (!name || !damage) {
+        showToast('Le nom et les dégâts sont requis', 'error');
+        return;
+      }
+
+      const newWeapon = {
+        name,
+        type: document.getElementById('new-weapon-type').value,
+        damage,
+        damage_type: document.getElementById('new-weapon-damage-type').value,
+        ability: document.getElementById('new-weapon-ability').value,
+        properties: document.getElementById('new-weapon-properties').value.trim() || null,
+        proficient: document.getElementById('new-weapon-proficient').checked,
+        magic: document.getElementById('new-weapon-magic').checked,
+        magic_bonus: parseInt(document.getElementById('new-weapon-magic-bonus').value) || 0
+      };
+
+      allWeapons.push(newWeapon);
+      await saveWeapons();
+      closeAddWeaponModal();
+      renderWeapons();
+      showToast(`Arme "${name}" ajoutée !`, 'success');
+    }
+
+    async function saveEditedWeapon(index) {
+      const name = document.getElementById('new-weapon-name').value.trim();
+      const damage = document.getElementById('new-weapon-damage').value.trim();
+
+      if (!name || !damage) {
+        showToast('Le nom et les dégâts sont requis', 'error');
+        return;
+      }
+
+      allWeapons[index] = {
+        name,
+        type: document.getElementById('new-weapon-type').value,
+        damage,
+        damage_type: document.getElementById('new-weapon-damage-type').value,
+        ability: document.getElementById('new-weapon-ability').value,
+        properties: document.getElementById('new-weapon-properties').value.trim() || null,
+        proficient: document.getElementById('new-weapon-proficient').checked,
+        magic: document.getElementById('new-weapon-magic').checked,
+        magic_bonus: parseInt(document.getElementById('new-weapon-magic-bonus').value) || 0
+      };
+
+      await saveWeapons();
+      closeAddWeaponModal();
+      renderWeapons();
+      showToast(`Arme "${name}" modifiée !`, 'success');
+    }
+
+    function confirmDeleteWeapon(index) {
+      const weapon = allWeapons[index];
+      if (confirm(`Supprimer l'arme "${weapon.name}" ?`)) {
+        deleteWeapon(index);
+      }
+    }
+
+    async function deleteWeapon(index) {
+      const name = allWeapons[index]?.name || 'Arme';
+      allWeapons.splice(index, 1);
+      await saveWeapons();
+      closeAddWeaponModal();
+      renderWeapons();
+      showToast(`Arme "${name}" supprimée`, 'success');
+    }
+
+    async function saveWeapons() {
+      const { error } = await db
+        .from('characters')
+        .update({ weapons: allWeapons })
+        .eq('id', currentCharacter.id);
+
+      if (error) console.error('Erreur sauvegarde armes:', error);
+      currentCharacter.weapons = allWeapons;
+    }
+
+    // ========== CONCENTRATION ==========
+    function renderConcentration() {
+      const indicator = document.getElementById('concentration-indicator');
+      concentrationSpell = currentCharacter.concentration_spell || null;
+
+      if (concentrationSpell) {
+        indicator.style.display = 'flex';
+        document.getElementById('concentration-spell-name').textContent = concentrationSpell;
+      } else {
+        indicator.style.display = 'none';
+      }
+    }
+
+    async function startConcentration(spellName) {
+      concentrationSpell = spellName;
+
+      const { error } = await db
+        .from('characters')
+        .update({ concentration_spell: spellName })
+        .eq('id', currentCharacter.id);
+
+      if (error) {
+        console.error('Erreur concentration:', error);
+        return;
+      }
+
+      currentCharacter.concentration_spell = spellName;
+      renderConcentration();
+      showToast(`Concentration sur ${spellName}`, 'info');
+    }
+
+    async function endConcentration() {
+      const spellName = concentrationSpell;
+      concentrationSpell = null;
+
+      const { error } = await db
+        .from('characters')
+        .update({ concentration_spell: null })
+        .eq('id', currentCharacter.id);
+
+      if (error) {
+        console.error('Erreur fin concentration:', error);
+        return;
+      }
+
+      currentCharacter.concentration_spell = null;
+      renderConcentration();
+      showToast(`Concentration sur ${spellName} terminée`, 'success');
+    }
+
+    // ========== TAILLE ==========
+    function renderSize() {
+      const size = currentCharacter.size || 'M';
+      const sizeLabels = {
+        'TP': 'Très petit',
+        'P': 'Petit',
+        'M': 'Moyen',
+        'G': 'Grand',
+        'TG': 'Très grand',
+        'Gig': 'Gigantesque'
+      };
+
+      const sizeEl = document.getElementById('char-size');
+      if (size && size !== 'M') {
+        sizeEl.textContent = sizeLabels[size] || size;
+        sizeEl.style.display = 'inline';
+      } else {
+        sizeEl.style.display = 'none';
+      }
     }
 
     function switchCharacterTab(tabName) {
