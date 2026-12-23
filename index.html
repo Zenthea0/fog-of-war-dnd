@@ -4188,7 +4188,7 @@
 
       const { error } = await db
         .from('characters')
-        .update({ spell_slots_used: JSON.stringify(characterSpellSlots) })
+        .update({ spell_slots_used: characterSpellSlots })
         .eq('id', currentCharacter.id);
 
       if (error) {
@@ -4464,14 +4464,14 @@
       // Sauvegarder
       const { error } = await db
         .from('characters')
-        .update({ prepared_spells: JSON.stringify(preparedSpells) })
+        .update({ prepared_spells: preparedSpells })
         .eq('id', currentCharacter.id);
 
       if (error) {
         console.error('Erreur sauvegarde sorts préparés:', error);
       }
 
-      currentCharacter.prepared_spells = JSON.stringify(preparedSpells);
+      currentCharacter.prepared_spells = preparedSpells;
       renderSpells();
     }
 

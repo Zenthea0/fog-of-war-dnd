@@ -16,6 +16,17 @@ ALTER TABLE characters
   ADD COLUMN IF NOT EXISTS hit_dice_used INTEGER DEFAULT 0,
   ADD COLUMN IF NOT EXISTS last_level_up JSONB;
 
+-- Réparer les listes que l'app avait enregistrées sous forme de texte
+UPDATE characters SET prepared_spells = (prepared_spells #>> '{}')::jsonb WHERE jsonb_typeof(prepared_spells) = 'string';
+UPDATE characters SET spell_slots_used = (spell_slots_used #>> '{}')::jsonb WHERE jsonb_typeof(spell_slots_used) = 'string';
+UPDATE characters SET spells = (spells #>> '{}')::jsonb WHERE jsonb_typeof(spells) = 'string';
+UPDATE characters SET weapons = (weapons #>> '{}')::jsonb WHERE jsonb_typeof(weapons) = 'string';
+UPDATE characters SET skill_proficiencies = (skill_proficiencies #>> '{}')::jsonb WHERE jsonb_typeof(skill_proficiencies) = 'string';
+UPDATE characters SET skill_expertises = (skill_expertises #>> '{}')::jsonb WHERE jsonb_typeof(skill_expertises) = 'string';
+UPDATE characters SET features = (features #>> '{}')::jsonb WHERE jsonb_typeof(features) = 'string';
+UPDATE characters SET feature_uses = (feature_uses #>> '{}')::jsonb WHERE jsonb_typeof(feature_uses) = 'string';
+UPDATE characters SET inventory = (inventory #>> '{}')::jsonb WHERE jsonb_typeof(inventory) = 'string';
+
 -- Taille d'Aranis (Excel : 1,78 m)
 UPDATE characters SET height = '1,78 m' WHERE name = 'Aranis' AND height IS NULL;
 
