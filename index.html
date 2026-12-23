@@ -1099,6 +1099,38 @@
       padding: 0.25rem;
     }
 
+    /* Labels marqueurs */
+    .marker-label {
+      position: absolute;
+      background: rgba(26, 26, 30, 0.95);
+      color: var(--accent-gold);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      border: 1px solid var(--accent-gold);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      transform: translate(-50%, -100%);
+      margin-top: -8px;
+    }
+    .marker-label::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 6px solid var(--accent-gold);
+    }
+    #btn-show-labels.active {
+      background: var(--accent-gold);
+      color: var(--bg-darkest);
+    }
+
     /* Popup marqueur */
     .marker-popup {
       position: absolute;
@@ -1869,6 +1901,7 @@
         <div class="level-buttons" id="level-buttons">
           <!-- Filled by JS -->
         </div>
+        <button class="btn btn-sm" id="btn-show-labels" onclick="toggleMarkerLabels()">🏷️ Labels</button>
         <input type="file" id="svg-upload-input" accept="image/svg+xml,.svg,*/*" onchange="uploadSvgMap(event)" class="hidden">
         <button class="btn btn-sm" id="btn-import-svg" onclick="document.getElementById('svg-upload-input').click()">📤 Importer SVG</button>
       </div>
@@ -6341,6 +6374,72 @@ Voulez-vous continuer ?
       popupNoteId = null;
     }
 
+    let labelsVisible = false;
+
+    function toggleMarkerLabels() {
+      labelsVisible = !labelsVisible;
+      const btn = document.getElementById('btn-show-labels');
+      btn.classList.toggle('active', labelsVisible);
+
+      if (labelsVisible) {
+        showAllMarkerLabels();
+      } else {
+        hideAllMarkerLabels();
+      }
+    }
+
+    function showAllMarkerLabels() {
+      const svg = document.querySelector('#svgmap-content svg');
+      if (!svg) return;
+
+      const container = document.getElementById('svgmap-content');
+
+      // Supprimer les anciens labels
+      container.querySelectorAll('.marker-label').forEach(el => el.remove());
+
+      // Obtenir les dimensions du SVG
+      const viewBox = svg.viewBox.baseVal;
+      const svgWidth = viewBox.width || svg.clientWidth;
+      const svgHeight = viewBox.height || svg.clientHeight;
+
+      const markerElements = svg.querySelectorAll('[id^="marqueur_"]');
+
+      markerElements.forEach(markerEl => {
+        const match = markerEl.id.match(/marqueur_(\d+)/);
+        if (!match) return;
+
+        const markerNumber = parseInt(match[1]);
+        const marker = markers.find(m => m.number === markerNumber);
+        if (!marker) return;
+
+        const note = notes.find(n => n.marker_id === markerNumber);
+        if (!note) return;
+
+        // Position du marqueur en coordonnées SVG (utiliser getBBox pour position locale)
+        const bbox = markerEl.getBBox();
+        const centerX = bbox.x + bbox.width / 2;
+        const topY = bbox.y;
+
+        // Convertir en pourcentages relatifs au SVG
+        const leftPercent = (centerX / svgWidth) * 100;
+        const topPercent = (topY / svgHeight) * 100;
+
+        // Créer le label
+        const label = document.createElement('div');
+        label.className = 'marker-label';
+        label.textContent = note.title;
+        label.style.left = leftPercent + '%';
+        label.style.top = topPercent + '%';
+
+        container.appendChild(label);
+      });
+    }
+
+    function hideAllMarkerLabels() {
+      const container = document.getElementById('svgmap-content');
+      container.querySelectorAll('.marker-label').forEach(el => el.remove());
+    }
+
     async function openNoteFromPopup() {
       if (popupNoteId) {
         const noteIdToOpen = popupNoteId; // Sauvegarder avant closeMarkerPopup
@@ -6565,12 +6664,14 @@ Voulez-vous continuer ?
       svgMapZoom = Math.min(10, svgMapZoom + 0.1);
       updateSvgMapTransform();
       document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+      if (labelsVisible) requestAnimationFrame(showAllMarkerLabels);
     }
 
     function svgMapZoomOut() {
       svgMapZoom = Math.max(0.1, svgMapZoom - 0.1);
       updateSvgMapTransform();
       document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+      if (labelsVisible) requestAnimationFrame(showAllMarkerLabels);
     }
 
     function svgMapResetZoom() {
@@ -6606,6 +6707,7 @@ Voulez-vous continuer ?
       svgMapPanY = 0;
       updateSvgMapTransform();
       document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+      if (labelsVisible) requestAnimationFrame(showAllMarkerLabels);
     }
 
     // ==================== GRAPH VIEW ====================
