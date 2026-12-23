@@ -3028,6 +3028,10 @@
       <div class="modal-body spell-modal-content" id="spell-modal-content">
         <!-- Rempli par JS -->
       </div>
+      <div class="modal-footer" id="spell-modal-footer">
+        <button class="btn" style="color: var(--accent-red-light);" onclick="confirmDeleteSpell()">🗑️ Supprimer</button>
+        <button class="btn btn-primary" onclick="editCurrentSpell()">✏️ Modifier</button>
+      </div>
     </div>
   </div>
 
@@ -3787,8 +3791,9 @@
 
         let dots = '';
         for (let i = 0; i < maxSlots; i++) {
-          const isUsed = i < (maxSlots - usedSlots); // Les premiers points sont les disponibles
-          dots += `<div class="spell-slot-dot ${isUsed ? 'used' : ''}" onclick="toggleSpellSlot(${level}, ${i})"></div>`;
+          // Les premiers slots sont disponibles (non utilisés), les derniers sont utilisés
+          const isAvailable = i < (maxSlots - usedSlots);
+          dots += `<div class="spell-slot-dot ${isAvailable ? '' : 'used'}" onclick="toggleSpellSlot(${level}, ${i})" title="${isAvailable ? 'Utiliser' : 'Récupérer'}"></div>`;
         }
 
         html += `
@@ -3813,9 +3818,11 @@
       if (index < availableSlots) {
         // On clique sur un slot disponible → l'utiliser
         slot.used++;
+        showToast(`Emplacement niveau ${level} utilisé`, 'info');
       } else {
         // On clique sur un slot utilisé → le récupérer
         slot.used = Math.max(0, slot.used - 1);
+        showToast(`Emplacement niveau ${level} récupéré`, 'success');
       }
 
       renderSpellSlots();
@@ -3937,6 +3944,7 @@
     // Variables pour les sorts
     let preparedSpells = [];
     let allSpells = []; // Pour référencer par index
+    let currentSpellIndex = -1; // Index du sort actuellement affiché dans la modal
 
     function getMaxPreparedSpells(character) {
       const cn = character.class_name?.toLowerCase() || '';
@@ -4118,6 +4126,7 @@
     function openSpellModalByIndex(index) {
       const spell = allSpells[index];
       if (!spell) return;
+      currentSpellIndex = index; // Stocker pour modification/suppression
       openSpellModal(spell);
     }
 
@@ -4177,6 +4186,119 @@
 
     function closeSpellModal() {
       document.getElementById('spell-detail-modal').classList.remove('active');
+      currentSpellIndex = -1;
+    }
+
+    function editCurrentSpell() {
+      if (currentSpellIndex < 0 || !allSpells[currentSpellIndex]) return;
+
+      const spell = allSpells[currentSpellIndex];
+      closeSpellModal();
+
+      // Remplir le formulaire d'ajout avec les données du sort
+      document.getElementById('new-spell-name').value = spell.name || '';
+      document.getElementById('new-spell-level').value = spell.level || 0;
+      document.getElementById('new-spell-action').value = spell.action || 'Action';
+      document.getElementById('new-spell-range').value = spell.range || '';
+      document.getElementById('new-spell-duration').value = spell.duration || '';
+      document.getElementById('new-spell-components').value = spell.components || '';
+      document.getElementById('new-spell-material').value = spell.material || '';
+      document.getElementById('new-spell-damage').value = spell.damage || '';
+      document.getElementById('new-spell-concentration').checked = spell.concentration || false;
+      document.getElementById('new-spell-ritual').checked = spell.ritual || false;
+      document.getElementById('new-spell-description').value = spell.description || '';
+
+      // Changer le mode de la modal pour modification
+      document.querySelector('#add-spell-modal h3').textContent = 'Modifier le sort';
+      document.querySelector('#add-spell-modal .btn-primary').textContent = 'Sauvegarder';
+      document.querySelector('#add-spell-modal .btn-primary').onclick = () => saveEditedSpell(currentSpellIndex);
+
+      document.getElementById('add-spell-modal').classList.add('active');
+    }
+
+    async function saveEditedSpell(index) {
+      const name = document.getElementById('new-spell-name').value.trim();
+      if (!name) {
+        showToast('Le nom du sort est requis', 'error');
+        return;
+      }
+
+      const editedSpell = {
+        name: name,
+        level: parseInt(document.getElementById('new-spell-level').value),
+        action: document.getElementById('new-spell-action').value,
+        range: document.getElementById('new-spell-range').value.trim() || null,
+        duration: document.getElementById('new-spell-duration').value.trim() || null,
+        components: document.getElementById('new-spell-components').value.trim() || null,
+        material: document.getElementById('new-spell-material').value.trim() || null,
+        damage: document.getElementById('new-spell-damage').value.trim() || null,
+        concentration: document.getElementById('new-spell-concentration').checked,
+        ritual: document.getElementById('new-spell-ritual').checked,
+        description: document.getElementById('new-spell-description').value.trim() || null
+      };
+
+      // Mettre à jour le sort dans le tableau
+      const currentSpells = parseJsonField(currentCharacter.spells, []);
+      currentSpells[index] = editedSpell;
+
+      // Sauvegarder
+      const { error } = await db
+        .from('characters')
+        .update({ spells: currentSpells })
+        .eq('id', currentCharacter.id);
+
+      if (error) {
+        showToast('Erreur lors de la modification', 'error');
+        console.error('Erreur modification sort:', error);
+        return;
+      }
+
+      currentCharacter.spells = currentSpells;
+      closeAddSpellModal();
+      renderSpells();
+      showToast(`Sort "${name}" modifié !`, 'success');
+
+      // Réinitialiser la modal pour le mode ajout
+      resetAddSpellModal();
+    }
+
+    function confirmDeleteSpell() {
+      if (currentSpellIndex < 0 || !allSpells[currentSpellIndex]) return;
+
+      const spell = allSpells[currentSpellIndex];
+      if (confirm(`Voulez-vous vraiment supprimer le sort "${spell.name}" ?`)) {
+        deleteSpell(currentSpellIndex);
+      }
+    }
+
+    async function deleteSpell(index) {
+      const currentSpells = parseJsonField(currentCharacter.spells, []);
+      const deletedName = currentSpells[index]?.name || 'Sort';
+
+      currentSpells.splice(index, 1);
+
+      // Sauvegarder
+      const { error } = await db
+        .from('characters')
+        .update({ spells: currentSpells })
+        .eq('id', currentCharacter.id);
+
+      if (error) {
+        showToast('Erreur lors de la suppression', 'error');
+        console.error('Erreur suppression sort:', error);
+        return;
+      }
+
+      currentCharacter.spells = currentSpells;
+      closeSpellModal();
+      renderSpells();
+      showToast(`Sort "${deletedName}" supprimé`, 'success');
+    }
+
+    function resetAddSpellModal() {
+      document.querySelector('#add-spell-modal h3').textContent = 'Ajouter un sort';
+      document.querySelector('#add-spell-modal .btn-primary').textContent = 'Ajouter le sort';
+      document.querySelector('#add-spell-modal .btn-primary').onclick = saveNewSpell;
     }
 
     function showAddSpellModal() {
@@ -4198,6 +4320,7 @@
 
     function closeAddSpellModal() {
       document.getElementById('add-spell-modal').classList.remove('active');
+      resetAddSpellModal();
     }
 
     async function saveNewSpell() {
