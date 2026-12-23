@@ -2249,9 +2249,7 @@
     }
 
     function clearSession() {
-      console.log('clearSession: suppression de la session');
       localStorage.removeItem(SESSION_KEY);
-      console.log('clearSession: session après suppression =', localStorage.getItem(SESSION_KEY));
     }
 
     async function checkSession() {
@@ -2419,15 +2417,12 @@
     // ========== LOGIN / NAVIGATION ==========
     async function handleLogin(event) {
       event.preventDefault();
-      console.log('handleLogin: début');
       const username = document.getElementById('login-username').value.trim();
       const password = document.getElementById('login-password').value;
       if (!username || !password) { showToast('Veuillez remplir tous les champs', 'error'); return; }
       showLoading();
       try {
-        console.log('handleLogin: requête utilisateur pour', username);
         const { data, error } = await db.from('users').select('*').eq('username', username).single();
-        console.log('handleLogin: réponse reçue', { data: data ? 'OK' : 'null', error });
 
         // Distinguer les types d'erreurs
         if (error) {
@@ -2453,7 +2448,6 @@
           return;
         }
         // Connexion réussie
-        console.log('handleLogin: connexion réussie, création currentUser');
         currentUser = {
           id: data.id,
           username: data.username,
@@ -2463,7 +2457,6 @@
         };
         isLoggedIn = true;
         // Sauvegarder la session (24h)
-        console.log('handleLogin: sauvegarde session');
         saveSession(data.id);
         // Mettre à jour last_login (non-bloquant)
         db.from('users').update({ last_login: new Date().toISOString() }).eq('id', currentUser.id).then(() => {});
@@ -2472,26 +2465,21 @@
           user_id: currentUser.id,
           username: currentUser.username,
           display_name: currentUser.display_name
-        }).then(() => {}).catch(err => console.log('Connection log:', err.message));
+        }).then(() => {}).catch(() => {});
         // Mettre à jour le menu
-        console.log('handleLogin: mise à jour menu');
         updateNavMenu();
         // Rediriger selon le rôle
-        console.log('handleLogin: navigation vers maps');
         if (currentUser.role === 'mj') {
           navigateTo('maps');
         } else {
           navigateTo('maps'); // Les joueurs voient aussi les cartes par défaut
         }
-        console.log('handleLogin: masquage écran login');
         document.getElementById('login-screen').style.display = 'none';
         // Démarrer la synchronisation temps réel
-        console.log('handleLogin: démarrage realtime');
         setupRealtimeSubscriptions();
-        console.log('handleLogin: terminé avec succès');
         showToast(`Bienvenue, ${currentUser.display_name} !`, 'success');
       } catch (err) {
-        console.error('handleLogin: ERREUR', err);
+        console.error(err);
         showToast('Erreur de connexion', 'error');
       }
       hideLoading();
@@ -2836,21 +2824,8 @@
     function logout() {
       clearSession(); // Supprimer la session du localStorage
       cleanupRealtimeSubscriptions(); // Arrêter la synchronisation temps réel
-      currentUser = null;
-      isLoggedIn = false;
-      currentPage = 'maps';
-      toggleNavMenu();
-      document.getElementById('app').classList.remove('active');
-      document.getElementById('player-view').style.display = 'none';
-      document.getElementById('notes-view').style.display = 'none';
-      document.getElementById('svgmap-view').style.display = 'none';
-      document.getElementById('graph-view').style.display = 'none';
-      document.getElementById('characters-view').style.display = 'none';
-      document.getElementById('journal-view').style.display = 'none';
-      document.getElementById('login-screen').style.display = 'flex';
-      document.getElementById('login-username').value = '';
-      document.getElementById('login-password').value = '';
-      showToast('Déconnexion réussie', 'success');
+      // Recharger la page pour réinitialiser complètement l'état
+      window.location.reload();
     }
 
     function backToLogin() {
