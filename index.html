@@ -2636,9 +2636,12 @@
 
         <!-- Contenu Sorts -->
         <div id="char-tab-spells" class="character-content">
-          <div id="prepared-spells-counter" class="prepared-spells-counter" style="display: none;">
-            <span class="prepared-spells-label">Sorts préparés</span>
-            <span class="prepared-spells-count"><span id="prepared-count">0</span> / <span id="prepared-max">0</span></span>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+            <div id="prepared-spells-counter" class="prepared-spells-counter" style="display: none; margin-bottom: 0; flex: 1;">
+              <span class="prepared-spells-label">Sorts préparés</span>
+              <span class="prepared-spells-count"><span id="prepared-count">0</span> / <span id="prepared-max">0</span></span>
+            </div>
+            <button class="btn btn-sm btn-primary" onclick="showAddSpellModal()">+ Ajouter un sort</button>
           </div>
           <div id="spells-list-container">
             <!-- Rempli par JS -->
@@ -3024,6 +3027,88 @@
       </div>
       <div class="modal-body spell-modal-content" id="spell-modal-content">
         <!-- Rempli par JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ajouter un sort -->
+  <div class="modal-overlay" id="add-spell-modal">
+    <div class="modal" style="width: 500px; max-width: 95%;">
+      <div class="modal-header">
+        <h3>Ajouter un sort</h3>
+        <button class="btn btn-sm" onclick="closeAddSpellModal()">✕</button>
+      </div>
+      <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
+        <div class="form-group">
+          <label>Nom du sort *</label>
+          <input type="text" id="new-spell-name" placeholder="Ex: Boule de feu" style="width: 100%;">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="form-group">
+            <label>Niveau *</label>
+            <select id="new-spell-level" style="width: 100%;">
+              <option value="0">Cantrip</option>
+              <option value="1">Niveau 1</option>
+              <option value="2">Niveau 2</option>
+              <option value="3">Niveau 3</option>
+              <option value="4">Niveau 4</option>
+              <option value="5">Niveau 5</option>
+              <option value="6">Niveau 6</option>
+              <option value="7">Niveau 7</option>
+              <option value="8">Niveau 8</option>
+              <option value="9">Niveau 9</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Temps d'incantation</label>
+            <select id="new-spell-action" style="width: 100%;">
+              <option value="Action">Action</option>
+              <option value="Action bonus">Action bonus</option>
+              <option value="Réaction">Réaction</option>
+              <option value="1 minute">1 minute</option>
+              <option value="10 minutes">10 minutes</option>
+              <option value="1 heure">1 heure</option>
+            </select>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="form-group">
+            <label>Portée</label>
+            <input type="text" id="new-spell-range" placeholder="Ex: 36 m" style="width: 100%;">
+          </div>
+          <div class="form-group">
+            <label>Durée</label>
+            <input type="text" id="new-spell-duration" placeholder="Ex: 1 minute" style="width: 100%;">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Composantes</label>
+          <input type="text" id="new-spell-components" placeholder="Ex: V, S, M" style="width: 100%;">
+        </div>
+        <div class="form-group">
+          <label>Matériel requis</label>
+          <input type="text" id="new-spell-material" placeholder="Ex: Une petite boule de guano et de soufre" style="width: 100%;">
+        </div>
+        <div class="form-group">
+          <label>Dégâts</label>
+          <input type="text" id="new-spell-damage" placeholder="Ex: 8d6 feu" style="width: 100%;">
+        </div>
+        <div style="display: flex; gap: 1rem; margin-bottom: 0.75rem;">
+          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+            <input type="checkbox" id="new-spell-concentration"> Concentration
+          </label>
+          <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+            <input type="checkbox" id="new-spell-ritual"> Rituel
+          </label>
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea id="new-spell-description" placeholder="Description du sort..." style="width: 100%; height: 80px; resize: vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeAddSpellModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveNewSpell()">Ajouter le sort</button>
       </div>
     </div>
   </div>
@@ -3849,8 +3934,9 @@
       }).join('');
     }
 
-    // Variable pour les sorts préparés
+    // Variables pour les sorts
     let preparedSpells = [];
+    let allSpells = []; // Pour référencer par index
 
     function getMaxPreparedSpells(character) {
       const cn = character.class_name?.toLowerCase() || '';
@@ -3903,6 +3989,7 @@
       document.getElementById('spells-list-container').style.display = 'block';
       document.getElementById('no-spells-message').style.display = 'none';
 
+      allSpells = spells; // Stocker pour référence par index
       preparedSpells = parseJsonField(c.prepared_spells, []);
 
       // Compteur de sorts préparés
@@ -3930,7 +4017,7 @@
         html += `
           <div class="spells-section">
             <div class="spells-level-header">Cantrips (toujours prêts)</div>
-            ${spellsByLevel[0].map(s => renderSpellItem(s, false)).join('')}
+            ${spellsByLevel[0].map(s => renderSpellItem(allSpells.indexOf(s), s, false)).join('')}
           </div>
         `;
       }
@@ -3941,7 +4028,7 @@
         html += `
           <div class="spells-section">
             <div class="spells-level-header">Niveau ${level}</div>
-            ${spellsByLevel[level].map(s => renderSpellItem(s, needsPrep)).join('')}
+            ${spellsByLevel[level].map(s => renderSpellItem(allSpells.indexOf(s), s, needsPrep)).join('')}
           </div>
         `;
       }
@@ -3949,7 +4036,7 @@
       document.getElementById('spells-list-container').innerHTML = html;
     }
 
-    function renderSpellItem(spell, showPrepared) {
+    function renderSpellItem(spellIndex, spell, showPrepared) {
       const isPrepared = preparedSpells.includes(spell.name);
       const isAlwaysPrepared = spell.always_prepared;
       const isActive = isAlwaysPrepared || isPrepared || !showPrepared;
@@ -3959,7 +4046,7 @@
         if (isAlwaysPrepared) {
           checkboxHtml = `<div class="spell-prepared-checkbox always" title="Toujours préparé">✓</div>`;
         } else {
-          checkboxHtml = `<div class="spell-prepared-checkbox ${isPrepared ? 'checked' : ''}" onclick="event.stopPropagation(); toggleSpellPrepared('${spell.name}')">${isPrepared ? '✓' : ''}</div>`;
+          checkboxHtml = `<div class="spell-prepared-checkbox ${isPrepared ? 'checked' : ''}" onclick="event.stopPropagation(); toggleSpellPreparedByIndex(${spellIndex})">${isPrepared ? '✓' : ''}</div>`;
         }
       }
 
@@ -3973,7 +4060,7 @@
       if (spell.components) details.push(`<span>🔮 ${spell.components}</span>`);
 
       return `
-        <div class="spell-item-enhanced ${!isActive ? 'not-prepared' : ''}" onclick="openSpellModal('${encodeURIComponent(JSON.stringify(spell))}')">
+        <div class="spell-item-enhanced ${!isActive ? 'not-prepared' : ''}" onclick="openSpellModalByIndex(${spellIndex})">
           <div class="spell-item-header">
             ${checkboxHtml}
             <span class="spell-item-name">${spell.name}</span>
@@ -4022,8 +4109,22 @@
       renderSpells();
     }
 
-    function openSpellModal(spellJson) {
-      const spell = JSON.parse(decodeURIComponent(spellJson));
+    async function toggleSpellPreparedByIndex(index) {
+      const spell = allSpells[index];
+      if (!spell) return;
+      await toggleSpellPrepared(spell.name);
+    }
+
+    function openSpellModalByIndex(index) {
+      const spell = allSpells[index];
+      if (!spell) return;
+      openSpellModal(spell);
+    }
+
+    function openSpellModal(spell) {
+      if (typeof spell === 'string') {
+        spell = JSON.parse(decodeURIComponent(spell));
+      }
 
       document.getElementById('spell-modal-title').textContent = spell.name;
 
@@ -4076,6 +4177,70 @@
 
     function closeSpellModal() {
       document.getElementById('spell-detail-modal').classList.remove('active');
+    }
+
+    function showAddSpellModal() {
+      // Réinitialiser le formulaire
+      document.getElementById('new-spell-name').value = '';
+      document.getElementById('new-spell-level').value = '1';
+      document.getElementById('new-spell-action').value = 'Action';
+      document.getElementById('new-spell-range').value = '';
+      document.getElementById('new-spell-duration').value = '';
+      document.getElementById('new-spell-components').value = '';
+      document.getElementById('new-spell-material').value = '';
+      document.getElementById('new-spell-damage').value = '';
+      document.getElementById('new-spell-concentration').checked = false;
+      document.getElementById('new-spell-ritual').checked = false;
+      document.getElementById('new-spell-description').value = '';
+
+      document.getElementById('add-spell-modal').classList.add('active');
+    }
+
+    function closeAddSpellModal() {
+      document.getElementById('add-spell-modal').classList.remove('active');
+    }
+
+    async function saveNewSpell() {
+      const name = document.getElementById('new-spell-name').value.trim();
+      if (!name) {
+        showToast('Le nom du sort est requis', 'error');
+        return;
+      }
+
+      const newSpell = {
+        name: name,
+        level: parseInt(document.getElementById('new-spell-level').value),
+        action: document.getElementById('new-spell-action').value,
+        range: document.getElementById('new-spell-range').value.trim() || null,
+        duration: document.getElementById('new-spell-duration').value.trim() || null,
+        components: document.getElementById('new-spell-components').value.trim() || null,
+        material: document.getElementById('new-spell-material').value.trim() || null,
+        damage: document.getElementById('new-spell-damage').value.trim() || null,
+        concentration: document.getElementById('new-spell-concentration').checked,
+        ritual: document.getElementById('new-spell-ritual').checked,
+        description: document.getElementById('new-spell-description').value.trim() || null
+      };
+
+      // Ajouter au tableau local
+      const currentSpells = parseJsonField(currentCharacter.spells, []);
+      currentSpells.push(newSpell);
+
+      // Sauvegarder
+      const { error } = await db
+        .from('characters')
+        .update({ spells: currentSpells })
+        .eq('id', currentCharacter.id);
+
+      if (error) {
+        showToast('Erreur lors de l\'ajout du sort', 'error');
+        console.error('Erreur ajout sort:', error);
+        return;
+      }
+
+      currentCharacter.spells = currentSpells;
+      closeAddSpellModal();
+      renderSpells();
+      showToast(`Sort "${name}" ajouté !`, 'success');
     }
 
     function switchCharacterTab(tabName) {
