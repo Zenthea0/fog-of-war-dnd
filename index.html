@@ -3794,9 +3794,9 @@
 
         let dots = '';
         for (let i = 0; i < maxSlots; i++) {
-          // Les premiers slots sont disponibles (non utilisés), les derniers sont utilisés
-          const isAvailable = i < (maxSlots - usedSlots);
-          dots += `<div class="spell-slot-dot ${isAvailable ? '' : 'used'}" onclick="toggleSpellSlot(${level}, ${i})" title="${isAvailable ? 'Utiliser' : 'Récupérer'}"></div>`;
+          // Les premiers slots (gauche) sont utilisés, les derniers (droite) sont disponibles
+          const isUsed = i < usedSlots;
+          dots += `<div class="spell-slot-dot ${isUsed ? 'used' : ''}" onclick="toggleSpellSlot(${level}, ${i})" title="${isUsed ? 'Récupérer' : 'Utiliser'}"></div>`;
         }
 
         html += `
@@ -3815,17 +3815,19 @@
       if (!characterSpellSlots[level]) return;
 
       const slot = characterSpellSlots[level];
-      const availableSlots = slot.max - slot.used;
 
       // Clic = utiliser/récupérer un emplacement
-      if (index < availableSlots) {
-        // On clique sur un slot disponible → l'utiliser
-        slot.used++;
-        showToast(`Emplacement niveau ${level} utilisé`, 'info');
-      } else {
+      // Les slots à gauche (index < used) sont utilisés, ceux à droite sont disponibles
+      if (index < slot.used) {
         // On clique sur un slot utilisé → le récupérer
         slot.used = Math.max(0, slot.used - 1);
         showToast(`Emplacement niveau ${level} récupéré`, 'success');
+      } else {
+        // On clique sur un slot disponible → l'utiliser
+        if (slot.used < slot.max) {
+          slot.used++;
+          showToast(`Emplacement niveau ${level} utilisé`, 'info');
+        }
       }
 
       renderSpellSlots();
