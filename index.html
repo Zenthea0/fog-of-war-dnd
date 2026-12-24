@@ -3504,6 +3504,10 @@
             <option value="3">+3</option>
           </select>
         </div>
+        <div class="form-group">
+          <label for="new-weapon-damage-bonus">Bonus aux dégâts seuls (en plus de la caractéristique)</label>
+          <input type="number" id="new-weapon-damage-bonus" value="0" style="width: 100%;">
+        </div>
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="closeAddWeaponModal()">Annuler</button>
@@ -4028,7 +4032,7 @@
       const profBonus = getProficiencyBonus(c.level);
       document.getElementById('char-ac').textContent = c.armor_class || '-';
       document.getElementById('char-init').textContent = formatMod(getAbilityMod(c.dexterity));
-      document.getElementById('char-speed').textContent = (c.speed || 9) + 'm';
+      document.getElementById('char-speed').textContent = String(c.speed || 9).replace('.', ',') + ' m';
       document.getElementById('char-proficiency').textContent = '+' + profBonus;
 
       // HP
@@ -4421,6 +4425,9 @@
       const spells = parseJsonField(c.spells, []);
 
       if (!spells || spells.length === 0) {
+        allSpells = [];
+        preparedSpells = [];
+        document.getElementById('spells-list-container').innerHTML = '';
         document.getElementById('spells-list-container').style.display = 'none';
         document.getElementById('no-spells-message').style.display = 'block';
         document.getElementById('prepared-spells-counter').style.display = 'none';
@@ -4826,7 +4833,7 @@
 
         const magicBonus = parseInt(weapon.magic_bonus) || 0;
         const attackBonus = abilityMod + (weapon.proficient ? profBonus : 0) + magicBonus;
-        const damageBonus = abilityMod + magicBonus;
+        const damageBonus = abilityMod + magicBonus + (parseInt(weapon.damage_bonus) || 0);
 
         const typeLabel = weapon.type === 'ranged' ? 'À distance' : (weapon.type === 'thrown' ? 'Lancer' : 'Corps à corps');
 
@@ -4838,7 +4845,7 @@
             </div>
             <div class="weapon-stats">
               <span class="weapon-attack">${formatMod(attackBonus)}</span>
-              <span class="weapon-damage">${escapeHtml(weapon.damage)}${damageBonus !== 0 ? (damageBonus > 0 ? '+' : '') + damageBonus : ''} ${weapon.damage_type || ''}</span>
+              <span class="weapon-damage">${escapeHtml(weapon.damage)}${damageBonus !== 0 ? (damageBonus > 0 ? '+' : '') + damageBonus : ''} ${escapeHtml(weapon.damage_type || '')}</span>
             </div>
           </div>
         `;
@@ -4868,6 +4875,7 @@
       document.getElementById('new-weapon-proficient').checked = weapon.proficient !== false;
       document.getElementById('new-weapon-magic').checked = weapon.magic || false;
       document.getElementById('new-weapon-magic-bonus').value = weapon.magic_bonus || '0';
+      document.getElementById('new-weapon-damage-bonus').value = weapon.damage_bonus || 0;
 
       document.getElementById('weapon-modal-title').textContent = 'Modifier l\'arme';
       document.querySelector('#add-weapon-modal .btn-primary').textContent = 'Sauvegarder';
@@ -4900,6 +4908,7 @@
       document.getElementById('new-weapon-proficient').checked = true;
       document.getElementById('new-weapon-magic').checked = false;
       document.getElementById('new-weapon-magic-bonus').value = '0';
+      document.getElementById('new-weapon-damage-bonus').value = 0;
 
       document.getElementById('weapon-modal-title').textContent = 'Ajouter une arme';
       document.querySelector('#add-weapon-modal .btn-primary').textContent = 'Ajouter l\'arme';
@@ -4935,7 +4944,8 @@
         properties: document.getElementById('new-weapon-properties').value.trim() || null,
         proficient: document.getElementById('new-weapon-proficient').checked,
         magic: document.getElementById('new-weapon-magic').checked,
-        magic_bonus: parseInt(document.getElementById('new-weapon-magic-bonus').value) || 0
+        magic_bonus: parseInt(document.getElementById('new-weapon-magic-bonus').value) || 0,
+        damage_bonus: parseInt(document.getElementById('new-weapon-damage-bonus').value) || 0
       };
 
       if (!await saveWeapons([...allWeapons, newWeapon])) return;
@@ -4962,7 +4972,8 @@
         properties: document.getElementById('new-weapon-properties').value.trim() || null,
         proficient: document.getElementById('new-weapon-proficient').checked,
         magic: document.getElementById('new-weapon-magic').checked,
-        magic_bonus: parseInt(document.getElementById('new-weapon-magic-bonus').value) || 0
+        magic_bonus: parseInt(document.getElementById('new-weapon-magic-bonus').value) || 0,
+        damage_bonus: parseInt(document.getElementById('new-weapon-damage-bonus').value) || 0
       };
 
       if (!await saveWeapons(allWeapons.map((w, i) => i === index ? editedWeapon : w))) return;
