@@ -1104,18 +1104,21 @@
       position: absolute;
       background: rgba(26, 26, 30, 0.95);
       color: var(--accent-gold);
-      padding: 4px 8px;
+      padding: 4px 9px;
       border-radius: 4px;
-      font-size: 0.75rem;
+      font-size: 1rem;
+      line-height: 1.25;
       font-weight: 500;
       white-space: nowrap;
       pointer-events: none;
       border: 1px solid var(--accent-gold);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
       z-index: 100;
-      transform: translate(-50%, -100%);
-      margin-top: -8px;
+      /* --label-scale compense le zoom de la carte : taille constante à l'écran */
+      transform: translate(-50%, -100%) scale(var(--label-scale, 1)) translateY(-8px);
+      transform-origin: 50% 100%;
     }
+    .marker-label.crowded { visibility: hidden; }
     .marker-label::after {
       content: '';
       position: absolute;
@@ -9582,6 +9585,10 @@ Voulez-vous continuer ?
     // ========== SVG MAP ==========
     let currentSvgMap = null;
     let svgMapZoom = 1;
+    let svgMapMinZoom = 0.1;
+    let labelsZoom = null; // zoom pour lequel les étiquettes ont été réparties
+    let svgMapEventsReady = false;
+    let svgMapDragged = false; // un glisser qui part d'un marqueur n'ouvre pas sa note
     let svgMapPanX = 0;
     let svgMapPanY = 0;
     let svgLevels = [];
@@ -9757,6 +9764,8 @@ Voulez-vous continuer ?
 
       renderLevelButtons();
       updateLevelVisibility();
+      closeMarkerPopup();
+      if (labelsVisible) showAllMarkerLabels();
     }
 
     function updateLevelVisibility() {
@@ -9780,6 +9789,7 @@ Voulez-vous continuer ?
 
         marker.addEventListener('click', (e) => {
           e.stopPropagation();
+          if (svgMapDragged) return;
           const markerId = marker.id;
           // Extraire le numéro même si format "marqueur_01_niveau2"
           const match = markerId.match(/marqueur_(\d+)/);
@@ -9968,48 +9978,48 @@ Voulez-vous continuer ?
     function showAllMarkerLabels() {
       const svg = document.querySelector('#svgmap-content svg');
       if (!svg) return;
-
+      hideAllMarkerLabels();
       const container = document.getElementById('svgmap-content');
+      const svgRect = svg.getBoundingClientRect();
+      if (!svgRect.width) return;
 
-      // Supprimer les anciens labels
-      container.querySelectorAll('.marker-label').forEach(el => el.remove());
-
-      // Obtenir les dimensions du SVG
-      const viewBox = svg.viewBox.baseVal;
-      const svgWidth = viewBox.width || svg.clientWidth;
-      const svgHeight = viewBox.height || svg.clientHeight;
-
-      const markerElements = svg.querySelectorAll('[id^="marqueur_"]');
-
-      markerElements.forEach(markerEl => {
+      svg.querySelectorAll('[id^="marqueur_"]').forEach(markerEl => {
         const match = markerEl.id.match(/marqueur_(\d+)/);
-        if (!match) return;
-
-        const markerNumber = parseInt(match[1]);
-        const marker = markers.find(m => m.number === markerNumber);
-        if (!marker) return;
-
-        const note = notes.find(n => n.marker_id === markerNumber);
+        const note = match && notes.find(n => n.marker_id === parseInt(match[1]));
         if (!note) return;
+        // Position réelle à l'écran : tient compte des calques déplacés dans Inkscape
+        const rect = markerEl.getBoundingClientRect();
+        if (!rect.width) return; // niveau masqué
 
-        // Position du marqueur en coordonnées SVG (utiliser getBBox pour position locale)
-        const bbox = markerEl.getBBox();
-        const centerX = bbox.x + bbox.width / 2;
-        const topY = bbox.y;
-
-        // Convertir en pourcentages relatifs au SVG
-        const leftPercent = (centerX / svgWidth) * 100;
-        const topPercent = (topY / svgHeight) * 100;
-
-        // Créer le label
         const label = document.createElement('div');
         label.className = 'marker-label';
         label.textContent = note.title;
-        label.style.left = leftPercent + '%';
-        label.style.top = topPercent + '%';
-
+        label.style.left = ((rect.left + rect.width / 2 - svgRect.left) / svgRect.width) * 100 + '%';
+        label.style.top = ((rect.top - svgRect.top) / svgRect.height) * 100 + '%';
+        const level = markerEl.closest('[id*="_niveau"]')?.id.match(/_niveau(\d+)/i);
+        label.dataset.level = level ? level[1] : 0;
+        label.dataset.number = match[1];
         container.appendChild(label);
       });
+      declutterMarkerLabels();
+    }
+
+    // Quand deux étiquettes se chevauchent, garde le niveau le plus général puis le plus petit numéro.
+    // Les autres apparaissent en zoomant.
+    function declutterMarkerLabels() {
+      const content = document.getElementById('svgmap-content');
+      const width = content.offsetWidth * svgMapZoom, height = content.offsetHeight * svgMapZoom;
+      const placed = [];
+      [...content.querySelectorAll('.marker-label')]
+        .map(el => ({ el, w: el.offsetWidth, h: el.offsetHeight }))
+        .sort((a, b) => a.el.dataset.level - b.el.dataset.level || a.el.dataset.number - b.el.dataset.number)
+        .forEach(({ el, w, h }) => {
+          const x = parseFloat(el.style.left) / 100 * width - w / 2;
+          const y = parseFloat(el.style.top) / 100 * height - h - 8;
+          const free = placed.every(o => x >= o.x + o.w + 3 || o.x >= x + w + 3 || y >= o.y + o.h + 3 || o.y >= y + h + 3);
+          el.classList.toggle('crowded', !free);
+          if (free) placed.push({ x, y, w, h });
+        });
     }
 
     function hideAllMarkerLabels() {
@@ -10118,6 +10128,8 @@ Voulez-vous continuer ?
 
     // Pan/Zoom pour la carte SVG
     function setupSvgMapEvents() {
+      if (svgMapEventsReady) return; // une seule fois, sinon le zoom s'accélère à chaque visite
+      svgMapEventsReady = true;
       const container = document.getElementById('svgmap-container');
       const wrapper = document.getElementById('svgmap-wrapper');
 
@@ -10137,14 +10149,18 @@ Voulez-vous continuer ?
           isPanning = true;
           startX = e.clientX - svgMapPanX;
           startY = e.clientY - svgMapPanY;
+          svgMapDragged = false;
           container.style.cursor = 'grabbing';
         }
       });
 
       document.addEventListener('mousemove', (e) => {
         if (!isPanning) return;
-        svgMapPanX = e.clientX - startX;
-        svgMapPanY = e.clientY - startY;
+        const x = e.clientX - startX, y = e.clientY - startY;
+        if (!svgMapDragged && Math.hypot(x - svgMapPanX, y - svgMapPanY) < 5) return;
+        svgMapDragged = true;
+        svgMapPanX = x;
+        svgMapPanY = y;
         updateSvgMapTransform();
       });
 
@@ -10160,17 +10176,7 @@ Voulez-vous continuer ?
         const mouseX = e.clientX - rect.left - rect.width / 2;
         const mouseY = e.clientY - rect.top - rect.height / 2;
 
-        const oldZoom = svgMapZoom;
-        const delta = e.deltaY > 0 ? -0.1 : 0.1;
-        svgMapZoom = Math.max(0.1, Math.min(10, svgMapZoom + delta));
-
-        // Ajuster le pan pour zoomer vers le curseur
-        const zoomRatio = svgMapZoom / oldZoom;
-        svgMapPanX = mouseX - (mouseX - svgMapPanX) * zoomRatio;
-        svgMapPanY = mouseY - (mouseY - svgMapPanY) * zoomRatio;
-
-        updateSvgMapTransform();
-        document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+        zoomSvgMap(e.deltaY > 0 ? 1 / 1.2 : 1.2, mouseX, mouseY);
       }, { passive: false });
 
       // Touch events
@@ -10196,6 +10202,7 @@ Voulez-vous continuer ?
           pinchCenterX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left - rect.width / 2;
           pinchCenterY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top - rect.height / 2;
         } else if (e.touches.length === 1) {
+          svgMapDragged = false;
           isPanning = true;
           startX = e.touches[0].clientX - svgMapPanX;
           startY = e.touches[0].clientY - svgMapPanY;
@@ -10209,7 +10216,7 @@ Voulez-vous continuer ?
             e.touches[1].clientX - e.touches[0].clientX,
             e.touches[1].clientY - e.touches[0].clientY
           );
-          const newZoom = Math.max(0.1, Math.min(10, touchStartZoom * (currentDistance / touchStartDistance)));
+          const newZoom = Math.max(svgMapMinZoom, Math.min(10, touchStartZoom * (currentDistance / touchStartDistance)));
           const zoomRatio = newZoom / touchStartZoom;
 
           // Ajuster le pan pour zoomer vers le centre du pinch
@@ -10218,7 +10225,6 @@ Voulez-vous continuer ?
           svgMapZoom = newZoom;
 
           updateSvgMapTransform();
-          document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
         } else if (isPanning && e.touches.length === 1) {
           e.preventDefault();
           svgMapPanX = e.touches[0].clientX - startX;
@@ -10235,55 +10241,41 @@ Voulez-vous continuer ?
     function updateSvgMapTransform() {
       const wrapper = document.getElementById('svgmap-wrapper');
       wrapper.style.transform = `translate(-50%, -50%) translate(${svgMapPanX}px, ${svgMapPanY}px) scale(${svgMapZoom})`;
-    }
-
-    function svgMapZoomIn() {
-      svgMapZoom = Math.min(10, svgMapZoom + 0.1);
-      updateSvgMapTransform();
+      wrapper.style.setProperty('--label-scale', 1 / svgMapZoom);
       document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
-      if (labelsVisible) requestAnimationFrame(showAllMarkerLabels);
+      if (labelsVisible && svgMapZoom !== labelsZoom) {
+        labelsZoom = svgMapZoom;
+        requestAnimationFrame(declutterMarkerLabels);
+      }
     }
 
-    function svgMapZoomOut() {
-      svgMapZoom = Math.max(0.1, svgMapZoom - 0.1);
+    // Zoome d'un facteur en gardant fixe le point (x, y), mesuré depuis le centre de la vue
+    function zoomSvgMap(factor, x = 0, y = 0) {
+      const zoom = Math.max(svgMapMinZoom, Math.min(10, svgMapZoom * factor));
+      const ratio = zoom / svgMapZoom;
+      svgMapPanX = x - (x - svgMapPanX) * ratio;
+      svgMapPanY = y - (y - svgMapPanY) * ratio;
+      svgMapZoom = zoom;
       updateSvgMapTransform();
-      document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
-      if (labelsVisible) requestAnimationFrame(showAllMarkerLabels);
     }
 
+    function svgMapZoomIn() { zoomSvgMap(1.25); }
+    function svgMapZoomOut() { zoomSvgMap(1 / 1.25); }
+
+    // Affiche la carte entière, centrée
     function svgMapResetZoom() {
       const container = document.getElementById('svgmap-container');
-      const svg = document.querySelector('#svgmap-content svg');
-      if (!svg) {
-        console.log('resetZoom: no SVG found');
-        return;
-      }
-
-      const containerRect = container.getBoundingClientRect();
-      const svgRect = svg.getBoundingClientRect();
-
-      console.log('resetZoom - container:', containerRect.width, 'x', containerRect.height);
-      console.log('resetZoom - svg:', svgRect.width, 'x', svgRect.height);
-
-      // Si les dimensions sont nulles, utiliser les attributs du SVG
-      let svgWidth = svgRect.width || parseFloat(svg.getAttribute('width')) || 800;
-      let svgHeight = svgRect.height || parseFloat(svg.getAttribute('height')) || 600;
-
-      // Calculer le zoom pour que le SVG tienne dans le conteneur
-      if (containerRect.width > 0 && containerRect.height > 0) {
-        const scaleX = containerRect.width / svgWidth;
-        const scaleY = containerRect.height / svgHeight;
-        svgMapZoom = Math.min(scaleX, scaleY) * 0.9;
+      const content = document.getElementById('svgmap-content');
+      // offsetWidth ne dépend pas du zoom en cours
+      if (content.offsetWidth && content.offsetHeight && container.clientWidth && container.clientHeight) {
+        svgMapZoom = Math.min(container.clientWidth / content.offsetWidth, container.clientHeight / content.offsetHeight) * 0.9;
       } else {
         svgMapZoom = 1;
       }
-
-      console.log('resetZoom - zoom:', svgMapZoom);
-
+      svgMapMinZoom = Math.min(0.1, svgMapZoom);
       svgMapPanX = 0;
       svgMapPanY = 0;
       updateSvgMapTransform();
-      document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
       if (labelsVisible) requestAnimationFrame(showAllMarkerLabels);
     }
 
