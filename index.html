@@ -2378,6 +2378,10 @@
     .skill-level { margin-left: 0.6rem; font-size: 0.85rem; font-weight: 400; color: var(--text-secondary); }
     .read-only-banner { display: none; text-align: center; padding: 0.4rem; margin-bottom: 0.75rem; color: var(--text-secondary); border: 1px dashed var(--border-color); border-radius: 8px; }
     .sheet-read-only .read-only-banner { display: block; }
+    .read-only-banner button { margin-left: 0.75rem; }
+    .admin-edit-banner { display: none; position: sticky; top: 0; z-index: 50; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0.6rem 0.9rem; margin-bottom: 0.75rem; background: #5a1f1f; color: #fff; border: 2px solid var(--accent-red-light); border-radius: 8px; }
+    .sheet-admin-edit .admin-edit-banner { display: flex; }
+    .sheet-admin-edit #characters-view { overflow: clip; } /* sinon le bandeau ne suit pas le défilement */
     .sheet-read-only #character-sheet :is(.btn-primary, .add-weapon-btn, .rest-row, .levelup-row, .stepper button, .btn-end, .edit-btn, .sheet-card-head .btn),
     .sheet-read-only #spell-modal-footer { display: none !important; }
     .sheet-read-only #character-sheet :is(.spell-slot-dot, .spell-prepared-checkbox, .weapon-item, .hp-value, .sneak-option) { pointer-events: none; }
@@ -2869,7 +2873,13 @@
           <button class="btn-end" onclick="endConcentration()">Terminer</button>
         </div>
 
-        <div class="read-only-banner">👁 Consultation en lecture seule</div>
+        <div class="read-only-banner">👁 Consultation en lecture seule
+          <button class="btn btn-sm" id="btn-unlock-sheet" onclick="unlockSheet()" style="display: none;">🔓 Modifier cette fiche</button>
+        </div>
+        <div class="admin-edit-banner" role="status">
+          <span>⚠️ Vous modifiez la fiche de <strong id="admin-edit-name"></strong></span>
+          <button class="btn btn-sm" onclick="lockSheet()">🔒 Terminer</button>
+        </div>
 
         <!-- Onglets -->
         <div class="character-tabs">
@@ -4081,6 +4091,7 @@
     function navigateTo(page) {
       currentPage = page;
       closeNavMenu(); // Fermer le menu (sans toggle)
+      if (adminEditing) setSheetReadOnly(true);
       setNoteReturnToGraph(false);
       closeGraphPopup();
       hideGraphTooltip();
@@ -4146,6 +4157,7 @@
       document.getElementById('characters-choice').style.display = 'block';
       document.getElementById('characters-global').style.display = 'none';
       document.getElementById('characters-individual').style.display = 'none';
+      if (adminEditing) setSheetReadOnly(true);
 
       const isAdmin = currentUser.role === 'admin';
       document.getElementById('characters-picker').style.display = isAdmin ? 'block' : 'none';
@@ -4186,6 +4198,7 @@
 
     // ========== FICHE PERSONNAGE ==========
     let currentCharacter = null;
+    let adminEditing = false; // l'administrateur a déverrouillé la fiche d'un joueur
     let sheetReadOnly = false; // true quand le MJ ou l'admin consulte la fiche d'un joueur
     let globalCharacters = [];
     let sheetFromPicker = false; // fiche ouverte depuis la page de choix : Retour y ramène
@@ -4199,6 +4212,7 @@
       document.getElementById('characters-individual').style.display = 'block';
 
       setSheetReadOnly(false);
+      subscribeToCharacters(); // voir aussitôt ce que l'administrateur change
       await loadMyCharacter();
     }
 
@@ -4224,6 +4238,7 @@
 
     function displayCharacter(character) {
       currentCharacter = character;
+      savedSheet = structuredClone(character);
       sneakChoices = [];
       sneakUsed = false;
       skillDraft = null;
@@ -4491,9 +4506,9 @@
       if (error) {
         console.error('Erreur sauvegarde emplacements:', error);
         showToast('Emplacements non enregistrés', 'error');
+        renderSpellSlots(true); // revenir à ce qui est enregistré
         return;
       }
-      currentCharacter.spell_slots_used = characterSpellSlots;
     }
 
     function renderSkills() {
@@ -4756,21 +4771,16 @@
 
     async function toggleSpellPrepared(spellName) {
       if (sheetReadOnly) return;
-      const index = preparedSpells.indexOf(spellName);
-      if (index > -1) {
-        preparedSpells.splice(index, 1);
-      } else {
-        preparedSpells.push(spellName);
-      }
+      const prepared = preparedSpells.includes(spellName)
+        ? preparedSpells.filter(n => n !== spellName)
+        : [...preparedSpells, spellName];
 
-      // Sauvegarder
-      const { error } = await updateCharacterRow({ prepared_spells: preparedSpells });
-
+      preparedSpells = prepared; // tout de suite : le clic suivant part de cette liste
+      const { error } = await updateCharacterRow({ prepared_spells: prepared });
       if (error) {
         console.error('Erreur sauvegarde sorts préparés:', error);
+        showToast('Sort préparé non enregistré', 'error');
       }
-
-      currentCharacter.prepared_spells = preparedSpells;
       renderSpells();
     }
 
@@ -4913,8 +4923,6 @@
         return;
       }
 
-      currentCharacter.spells = currentSpells;
-      currentCharacter.prepared_spells = newPrepared;
       closeAddSpellModal();
       renderSpells();
       showToast(`Sort "${name}" modifié !`, 'success');
@@ -4949,8 +4957,6 @@
         return;
       }
 
-      currentCharacter.spells = currentSpells;
-      currentCharacter.prepared_spells = newPrepared;
       closeSpellModal();
       renderSpells();
       showToast(`Sort "${deletedName}" supprimé`, 'success');
@@ -5018,7 +5024,6 @@
         return;
       }
 
-      currentCharacter.spells = currentSpells;
       closeAddSpellModal();
       renderSpells();
       showToast(`Sort "${name}" ajouté !`, 'success');
@@ -5282,7 +5287,6 @@
         showToast(missing ? 'Colonne absente : exécute le script SQL dans Supabase' : 'Erreur : modification non enregistrée', 'error');
         return false;
       }
-      Object.assign(currentCharacter, fields);
       return true;
     }
 
@@ -5815,16 +5819,125 @@
     // ========== PRIORITÉ 4 : VUE GLOBALE, RESSOURCES, ATTAQUE SOURNOISE ==========
     function setSheetReadOnly(value) {
       sheetReadOnly = value;
+      adminEditing = false; // le déverrouillage ne survit à aucun changement de fiche ou de page
       document.body.classList.toggle('sheet-read-only', value);
+      document.body.classList.remove('sheet-admin-edit');
+      document.getElementById('btn-unlock-sheet').style.display = currentUser?.role === 'admin' ? '' : 'none';
     }
 
-    // Seul point d'écriture de la fiche : refuse tout en lecture seule
-    async function updateCharacterRow(fields) {
-      if (sheetReadOnly) return { error: { message: 'Fiche en lecture seule' } };
-      const { data, error } = await db.from('characters').update(fields).eq('id', currentCharacter.id).select('id');
-      if (error) return { error };
-      // Un refus des règles d'accès ne renvoie pas d'erreur, seulement zéro ligne modifiée
-      return { error: data?.length ? null : { message: 'Aucune fiche modifiée' } };
+    // Administrateur : la fiche d'un joueur ne se modifie qu'après déverrouillage explicite
+    async function unlockSheet() {
+      if (currentUser.role !== 'admin' || !sheetReadOnly || !currentCharacter) return;
+      const id = currentCharacter.id;
+      const name = currentCharacter.name || 'ce personnage';
+      if (!confirm(`Modifier la fiche de ${name} ?\n\nVos changements seront enregistrés immédiatement sur la fiche du joueur.`)) return;
+
+      // Repartir de la dernière version enregistrée
+      const { data, error } = await db.from('characters').select('*').eq('id', id);
+      if (!sheetReadOnly || currentCharacter?.id !== id || !isSheetOpen()) return;
+      if (error || !data.length) {
+        showToast('Impossible de charger la fiche : elle reste verrouillée', 'error');
+        return;
+      }
+      setSheetReadOnly(false);
+      adminEditing = true;
+      document.body.classList.add('sheet-admin-edit');
+      document.getElementById('admin-edit-name').textContent = name;
+      applySheetRow(data[0]);
+    }
+
+    function lockSheet() {
+      if (!adminEditing) return;
+      setSheetReadOnly(true);
+      skillDraft = null;
+      renderCharacterSheet();
+      showToast('Fiche verrouillée', 'info');
+    }
+
+    function isSheetOpen() {
+      return currentPage === 'characters' && document.getElementById('characters-individual').style.display !== 'none' &&
+        document.getElementById('character-sheet').style.display !== 'none';
+    }
+
+    // Dernière version connue de la fiche en base, pour repérer les modifications faites ailleurs
+    let savedSheet = null;
+    let pendingSheetSaves = 0;
+    let sheetSaveQueue = Promise.resolve(); // les enregistrements partent un par un, dans l'ordre
+    let sheetEpoch = 0; // change après un conflit : les enregistrements déjà en attente sont abandonnés
+
+    function applySheetRow(row) {
+      currentCharacter = row;
+      savedSheet = structuredClone(row);
+      skillDraft = null;
+      renderCharacterSheet();
+    }
+
+    // Affiche la fiche modifiée ailleurs, sauf si une saisie est en cours (on réessaie alors un peu plus tard)
+    function refreshOpenSheet() {
+      if (!isSheetOpen() || !currentCharacter) return;
+      const fresh = globalCharacters.find(c => c.id === currentCharacter.id);
+      if (!fresh || (fresh.updated_at || '') <= (savedSheet?.updated_at || '')) return;
+      if (pendingSheetSaves > 0 || skillDraft || document.querySelector('.modal-overlay.active')) {
+        clearTimeout(charactersReloadTimer);
+        charactersReloadTimer = setTimeout(loadCharactersGlobal, 1500);
+        return;
+      }
+      applySheetRow(structuredClone(fresh));
+      if (!sheetReadOnly) showToast('Fiche mise à jour : elle vient d\'être modifiée sur un autre appareil', 'info');
+    }
+
+    // Seul point d'écriture de la fiche : refuse tout en lecture seule, et n'écrase jamais
+    // une modification faite entre-temps sur un autre appareil
+    function updateCharacterRow(changes) {
+      if (sheetReadOnly) return Promise.resolve({ error: { message: 'Fiche en lecture seule' } });
+      const target = currentCharacter;
+      const fields = structuredClone(changes);
+      const epoch = sheetEpoch;
+      pendingSheetSaves++;
+      const result = sheetSaveQueue.then(() => epoch === sheetEpoch
+        ? writeCharacterRow(target, fields)
+        : { error: { message: 'Abandonné après un conflit' } }
+      ).catch(error => ({ error })).finally(() => { pendingSheetSaves--; });
+      sheetSaveQueue = result;
+      return result;
+    }
+
+    async function writeCharacterRow(target, fields) {
+      if (savedSheet?.id !== target.id) return { error: { message: 'Une autre fiche a été ouverte' } };
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const base = savedSheet;
+        let query = db.from('characters').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', target.id);
+        query = base.updated_at ? query.eq('updated_at', base.updated_at) : query.is('updated_at', null);
+        const { data, error } = await query.select('*');
+        if (error) return { error };
+        if (data.length > 0) {
+          if (savedSheet === base) savedSheet = data[0];
+          Object.assign(target, fields);
+          // Une modification faite ailleurs a été reprise au passage : tout réafficher
+          if (attempt > 0 && target === currentCharacter && !skillDraft) renderCharacterSheet();
+          return { error: null };
+        }
+
+        // Rien d'écrit : fiche modifiée ailleurs, ou droits refusés (aucune erreur n'est alors renvoyée)
+        const { data: rows, error: readError } = await db.from('characters').select('*').eq('id', target.id);
+        if (readError) return { error: readError };
+        const fresh = rows[0];
+        if (!fresh || fresh.updated_at === base.updated_at) return { error: { message: 'Aucune fiche modifiée' } };
+        if (savedSheet !== base) return { error: { message: 'Une autre fiche a été ouverte' } };
+
+        const touched = Object.keys(fields).some(k => JSON.stringify(fresh[k]) !== JSON.stringify(base[k]));
+        if (touched) {
+          sheetEpoch++;
+          document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+          applySheetRow(fresh);
+          alert('Cette fiche vient d\'être modifiée sur un autre appareil.\n\nVotre dernier changement n\'a pas été enregistré, pour ne pas effacer l\'autre. La fiche affichée est maintenant à jour : refaites votre changement si besoin.');
+          return { error: { message: 'Fiche modifiée entre-temps' } };
+        }
+        // L'autre modification porte sur autre chose : la reprendre, puis réessayer
+        for (const k in fresh) if (JSON.stringify(fresh[k]) !== JSON.stringify(base[k])) target[k] = structuredClone(fresh[k]);
+        savedSheet = fresh;
+      }
+      return { error: { message: 'Trop de modifications simultanées' } };
     }
 
     function escapeAttr(text) { return escapeHtml(text).replace(/"/g, '&quot;'); }
@@ -5846,11 +5959,7 @@
       renderCharactersGlobal();
       renderCharacterPicker();
 
-      // Fiche ouverte en lecture seule : la rafraîchir aussi
-      if (sheetReadOnly && currentCharacter && document.getElementById('characters-individual').style.display !== 'none') {
-        const fresh = globalCharacters.find(c => c.id === currentCharacter.id);
-        if (fresh) { currentCharacter = fresh; renderCharacterSheet(); }
-      }
+      refreshOpenSheet();
     }
 
     function getPassivePerception(c) {
@@ -5905,7 +6014,7 @@
       document.getElementById('characters-choice').style.display = 'none';
       document.getElementById('characters-global').style.display = 'none';
       document.getElementById('characters-individual').style.display = 'block';
-      displayCharacter(c);
+      displayCharacter(structuredClone(c));
       switchCharacterTab('stats');
     }
 
@@ -6507,7 +6616,12 @@
 
       const { error } = await updateCharacterRow({ hp_current: newValue });
 
-      if (error) console.error('Erreur mise à jour PV:', error);
+      if (error) {
+        console.error('Erreur mise à jour PV:', error);
+        showToast('Points de vie non enregistrés', 'error');
+        if (savedSheet?.id === currentCharacter.id) currentCharacter.hp_current = savedSheet.hp_current;
+        updateHPDisplay();
+      }
     }
 
     async function confirmLongRest() {
@@ -6538,7 +6652,7 @@
     function backToCharactersChoice() {
       // Fiche consultée depuis la vue globale, ou MJ : retour à la vue globale
       const fromSheet = document.getElementById('characters-individual').style.display !== 'none';
-      if (currentUser.role === 'mj' || (sheetReadOnly && fromSheet && !sheetFromPicker)) {
+      if (currentUser.role === 'mj' || ((sheetReadOnly || adminEditing) && fromSheet && !sheetFromPicker)) {
         showCharactersGlobal();
       } else {
         showCharactersChoice();
