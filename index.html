@@ -2475,6 +2475,61 @@
       .graph-filter-toggle .filter-name { display: none; }
     }
 
+    /* Montrer un endroit sur une carte */
+    .btn-pointing.active { background: var(--accent-gold); color: var(--bg-darkest); }
+    :is(#canvas-container, #player-canvas-container, #svgmap-container) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #canvas-container.pointing .canvas-wrapper { cursor: pointer; }
+    .ping {
+      position: absolute;
+      width: 0; height: 0;
+      transform: scale(var(--label-scale, 1)); /* même taille à l'écran quel que soit le zoom */
+      pointer-events: none;
+      z-index: 120;
+    }
+    .ping::before, .ping::after {
+      content: '';
+      position: absolute;
+      left: -24px; top: -24px;
+      width: 48px; height: 48px;
+      box-sizing: border-box;
+      border: 4px solid var(--ping-color);
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px rgba(10, 10, 12, 0.8), inset 0 0 0 2px rgba(10, 10, 12, 0.8);
+    }
+    .ping::after { animation: ping-wave 1.3s ease-out infinite; }
+    @keyframes ping-wave { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+    .ping span, .ping-arrow, .ping-notice {
+      padding: 3px 9px;
+      border: 2px solid var(--ping-color);
+      border-radius: 14px;
+      background: rgba(20, 20, 26, 0.95);
+      color: #fff;
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .ping span { position: absolute; top: 30px; left: 0; transform: translateX(-50%); }
+    .ping-arrow {
+      position: absolute;
+      left: 0; top: 0;
+      display: flex; align-items: center; gap: 0.4rem;
+      min-height: 40px;
+      cursor: pointer;
+      z-index: 130;
+    }
+    .ping-arrow i { font-style: normal; color: var(--ping-color); }
+    #ping-notices {
+      position: fixed;
+      top: 6.5rem; left: 50%;
+      transform: translateX(-50%);
+      z-index: 900;
+      display: flex; flex-direction: column; gap: 0.4rem;
+      width: max-content; max-width: calc(100vw - 1rem);
+    }
+    .ping-notice { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; white-space: normal; }
+    .ping-notice .btn { flex: none; min-height: 40px; padding: 0 0.8rem; }
+
     /* Journal */
     #btn-new-entry { align-items: center; justify-content: center; }
     .journal-container { width: 100%; box-sizing: border-box; }
@@ -2651,6 +2706,9 @@
     <main class="main-content">
       <div class="toolbar" id="gm-toolbar">
         <div class="toolbar-section">
+          <button class="btn btn-sm btn-pointing" onclick="togglePointing()" aria-pressed="false" title="Montrer un endroit aux autres (appui long)" aria-label="Pointer">👉 Pointer</button>
+        </div>
+        <div class="toolbar-section">
           <span class="toolbar-label">Mode</span>
           <button class="btn btn-sm btn-primary" id="brush-add" onclick="setBrushMode('add')">➕ Brouillard</button>
           <button class="btn btn-sm" id="brush-remove" onclick="setBrushMode('remove')">➖ Révéler</button>
@@ -2712,9 +2770,10 @@
     <header class="player-header">
       <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> Fog of War</h1>
       <div class="player-toolbar">
-        <button class="btn btn-sm" id="marker-mode-btn" onclick="toggleMarkerMode()">📍 Marqueurs</button>
-        <button class="btn btn-sm" onclick="showExportModal()">📥 Exporter</button>
-        <button class="btn btn-sm" onclick="backToLogin()">🚪 Quitter</button>
+        <button class="btn btn-sm btn-pointing" onclick="togglePointing()" aria-pressed="false" title="Montrer un endroit aux autres (appui long)" aria-label="Pointer">👉<span class="hide-compact"> Pointer</span></button>
+        <button class="btn btn-sm" id="marker-mode-btn" onclick="toggleMarkerMode()" aria-label="Marqueurs">📍<span class="hide-compact"> Marqueurs</span></button>
+        <button class="btn btn-sm" onclick="showExportModal()" aria-label="Exporter">📥<span class="hide-compact"> Exporter</span></button>
+        <button class="btn btn-sm" onclick="backToLogin()" aria-label="Quitter">🚪<span class="hide-compact"> Quitter</span></button>
       </div>
     </header>
     <div class="player-main">
@@ -2841,6 +2900,7 @@
         <div class="level-buttons" id="level-buttons">
           <!-- Filled by JS -->
         </div>
+        <button class="btn btn-sm btn-pointing" onclick="togglePointing()" aria-pressed="false" title="Montrer un endroit aux autres (appui long)" aria-label="Pointer">👉<span class="hide-compact"> Pointer</span></button>
         <button class="btn btn-sm" id="btn-show-labels" onclick="toggleMarkerLabels()">🏷️ Labels</button>
         <input type="file" id="svg-upload-input" accept="image/svg+xml,.svg,*/*" onchange="uploadSvgMap(event)" class="hidden">
         <button class="btn btn-sm" id="btn-import-svg" onclick="document.getElementById('svg-upload-input').click()">📤 Importer<span class="hide-compact">&nbsp;SVG</span></button>
@@ -2880,6 +2940,8 @@
       </div>
     </div>
   </div>
+
+  <div id="ping-notices" aria-live="polite"></div>
 
   <!-- Graph View -->
   <div id="graph-view" class="graph-view" style="display: none;">
@@ -4160,6 +4222,236 @@
         .forEach(el => observer.observe(el, { attributes: true, attributeFilter: ['style', 'class'] }));
     }
 
+    // ========== MONTRER UN ENDROIT SUR UNE CARTE ==========
+    // Un appui long envoie un repère passager aux autres écrans. Rien n'est enregistré en base.
+    // Désactivé : on n'envoie rien et on ne voit rien.
+    const PING_DURATION = 8000;
+    const PING_COLORS = ['#4fc3f7', '#ff8a65', '#81c784', '#ce93d8', '#f06292', '#4db6ac', '#a1b4ff', '#d4e157'];
+    let pointingOn = localStorage.getItem('fow_pointing') !== 'off'; // cartes des joueurs et carte du monde
+    let gmPointing = false; // cartes du MJ : toujours désactivé au départ, car le pinceau est alors en pause
+    let pointingChannel = null;
+    let pointingReady = false;
+    const pings = new Map(); // identifiant de la personne -> { map, x, y, name, color, timer }
+    const pingColors = new Map();
+
+    const onGMMaps = () => currentPage === 'maps' && currentUser?.role === 'mj';
+    const isPointing = () => onGMMaps() ? gmPointing : pointingOn;
+
+    // Carte affichée : son identifiant et de quoi la déplacer. null s'il n'y en a pas
+    function currentSurface() {
+      const surface = (map, container, wrapper, pan) => {
+        const el = document.getElementById(wrapper);
+        return map && el.offsetWidth ? { map, container: document.getElementById(container), wrapper: el, pan } : null;
+      };
+      if (currentPage === 'svgmap') {
+        return surface(document.querySelector('#svgmap-content svg') && 'world', 'svgmap-container', 'svgmap-wrapper',
+          (dx, dy) => { svgMapPanX += dx; svgMapPanY += dy; updateSvgMapTransform(); });
+      }
+      if (currentPage !== 'maps') return null;
+      return onGMMaps()
+        ? surface(selectedImageId, 'canvas-container', 'canvas-wrapper', (dx, dy) => { panX += dx; panY += dy; updateCanvasTransform(); })
+        : surface(playerSelectedImageId, 'player-canvas-container', 'player-canvas-wrapper', (dx, dy) => { playerPanX += dx; playerPanY += dy; updatePlayerCanvasTransform(); });
+    }
+
+    function togglePointing() {
+      if (onGMMaps()) {
+        gmPointing = !gmPointing;
+        isDrawing = false;
+      } else {
+        pointingOn = !pointingOn;
+        localStorage.setItem('fow_pointing', pointingOn ? 'on' : 'off');
+      }
+      if (!isPointing()) [...pings.keys()].forEach(removePing);
+      updatePointingButtons();
+      showToast(isPointing()
+        ? 'Pointage activé : appui long sur la carte pour montrer un endroit' + (onGMMaps() ? '. Le pinceau est en pause' : '')
+        : 'Pointage désactivé : rien n\'est envoyé ni affiché', 'info');
+    }
+
+    function updatePointingButtons() {
+      document.querySelectorAll('.btn-pointing').forEach(btn => {
+        const on = btn.closest('#app') ? gmPointing : pointingOn;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on);
+      });
+      document.getElementById('canvas-container').classList.toggle('pointing', gmPointing);
+    }
+
+    function startPointing() {
+      updatePointingButtons();
+      pointingChannel = db.channel('pointage', { config: { broadcast: { self: false } } })
+        .on('broadcast', { event: 'ici' }, ({ payload }) => receivePing(payload))
+        .subscribe(status => { pointingReady = status === 'SUBSCRIBED'; });
+      ['canvas-container', 'player-canvas-container', 'svgmap-container'].forEach(id => {
+        const container = document.getElementById(id);
+        watchLongPress(container);
+        new ResizeObserver(placePingArrows).observe(container);
+      });
+    }
+
+    function watchLongPress(container) {
+      let timer = null, startX, startY, fired = false;
+      const cancel = () => { clearTimeout(timer); timer = null; };
+      container.addEventListener('pointerdown', event => {
+        cancel();
+        fired = false;
+        if (!event.isPrimary || event.button !== 0 || !isPointing() || event.target.closest('button, .zoom-controls, .svgmap-zoom-controls, .marker-popup')) return;
+        startX = event.clientX;
+        startY = event.clientY;
+        timer = setTimeout(() => { timer = null; fired = true; sendPing(startX, startY); }, 500);
+      });
+      container.addEventListener('pointerdown', event => { if (!event.isPrimary) cancel(); }); // deuxième doigt : zoom
+      container.addEventListener('pointermove', event => {
+        if (timer && Math.hypot(event.clientX - startX, event.clientY - startY) > 8) cancel();
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => container.addEventListener(type, cancel));
+      // Le relâchement ne doit pas ouvrir une fiche ou poser un marqueur
+      container.addEventListener('click', event => {
+        if (!fired) return;
+        fired = false;
+        event.stopPropagation();
+        event.preventDefault();
+      }, true);
+      container.addEventListener('contextmenu', event => {
+        if (isPointing() && lastPointerType !== 'mouse') event.preventDefault();
+      });
+    }
+
+    async function sendPing(clientX, clientY) {
+      const surface = currentSurface();
+      if (!surface) return;
+      const rect = surface.wrapper.getBoundingClientRect();
+      const x = (clientX - rect.left) / rect.width, y = (clientY - rect.top) / rect.height;
+      if (x < 0 || x > 1 || y < 0 || y > 1) return;
+
+      if (onGMMaps() && !images.find(i => i.id === surface.map)?.is_published) {
+        showToast('Cette carte n\'est pas publiée : les joueurs ne la voient pas', 'error');
+        return;
+      }
+      if (!pointingReady) {
+        showToast('Connexion en direct indisponible : les autres ne verraient rien. Réessayez dans un instant', 'error');
+        return;
+      }
+      navigator.vibrate?.(30);
+      const ping = { id: currentUser.id, name: currentUser.display_name, map: surface.map, x, y };
+      showPing(ping);
+      if (await pointingChannel.send({ type: 'broadcast', event: 'ici', payload: ping }) !== 'ok') {
+        removePing(ping.id);
+        showToast('L\'endroit n\'a pas pu être envoyé', 'error');
+      }
+    }
+
+    function receivePing(ping) {
+      if (!isPointing() || !['maps', 'svgmap'].includes(currentPage)) return;
+      if (typeof ping?.id !== 'string' || typeof ping.map !== 'string' || ![ping.x, ping.y].every(v => v >= 0 && v <= 1)) return;
+      showPing({ ...ping, name: String(ping.name || '?').slice(0, 30) });
+    }
+
+    function showPing({ id, name, map, x, y }) {
+      if (!pingColors.has(id)) {
+        pingColors.set(id, id === currentUser.id ? '#e3c754' : PING_COLORS[[...pingColors.keys()].filter(k => k !== currentUser.id).length % PING_COLORS.length]);
+      }
+      clearTimeout(pings.get(id)?.timer);
+      pings.set(id, { id, name, map, x, y, color: pingColors.get(id), timer: setTimeout(() => removePing(id), PING_DURATION) });
+      renderPings();
+    }
+
+    function removePing(id) {
+      clearTimeout(pings.get(id)?.timer);
+      pings.delete(id);
+      renderPings();
+    }
+
+    function renderPings() {
+      document.querySelectorAll('.ping, .ping-arrow').forEach(el => el.remove());
+      const notices = document.getElementById('ping-notices');
+      notices.replaceChildren();
+      if (pings.size === 0 || !isPointing()) return;
+      const surface = currentSurface();
+
+      pings.forEach(ping => {
+        if (surface?.map === ping.map) {
+          const el = document.createElement('div');
+          el.className = 'ping';
+          el.style.left = ping.x * 100 + '%';
+          el.style.top = ping.y * 100 + '%';
+          el.style.setProperty('--ping-color', ping.color);
+          el.appendChild(document.createElement('span')).textContent = ping.name;
+          surface.wrapper.appendChild(el);
+
+          const arrow = document.createElement('button');
+          arrow.className = 'ping-arrow';
+          arrow.dataset.ping = ping.id;
+          arrow.style.setProperty('--ping-color', ping.color);
+          arrow.innerHTML = '<i>➤</i>';
+          arrow.append(ping.name);
+          arrow.title = 'Aller voir';
+          arrow.onclick = () => centerOnPing(ping.id);
+          surface.container.appendChild(arrow);
+          return;
+        }
+        // Montré sur une autre carte. Une carte inconnue de cet appareil (non publiée) n'est pas mentionnée
+        const image = ping.map !== 'world' && images.find(i => i.id === ping.map);
+        if (ping.id === currentUser.id || !['maps', 'svgmap'].includes(currentPage) || (ping.map !== 'world' && !image)) return;
+        const notice = document.createElement('div');
+        notice.className = 'ping-notice';
+        notice.style.setProperty('--ping-color', ping.color);
+        notice.appendChild(document.createElement('div')).textContent = `${ping.name} montre un endroit sur ${image ? '« ' + image.name + ' »' : 'la carte du monde'}`;
+        const button = document.createElement('button');
+        button.className = 'btn btn-sm btn-primary';
+        button.textContent = 'Voir';
+        button.onclick = () => openPing(ping);
+        notice.appendChild(button);
+        notices.appendChild(notice);
+      });
+      placePingArrows();
+    }
+
+    // Une flèche au bord de l'écran quand l'endroit montré est hors de la vue
+    function placePingArrows() {
+      if (pings.size === 0) return;
+      const surface = currentSurface();
+      if (!surface) return;
+      const box = surface.container.getBoundingClientRect(), map = surface.wrapper.getBoundingClientRect();
+      surface.container.querySelectorAll('.ping-arrow').forEach(arrow => {
+        const ping = pings.get(arrow.dataset.ping);
+        if (!ping) return;
+        const x = map.left + ping.x * map.width - box.left, y = map.top + ping.y * map.height - box.top;
+        const outside = x < 0 || y < 0 || x > box.width || y > box.height;
+        arrow.style.display = outside ? '' : 'none';
+        if (!outside) return;
+        const limit = (value, size, total) => Math.max(8, Math.min(total - size - 8, value - size / 2));
+        arrow.style.transform = `translate(${limit(x, arrow.offsetWidth, box.width)}px, ${limit(y, arrow.offsetHeight, box.height)}px)`;
+        const dx = x - Math.max(0, Math.min(box.width, x)), dy = y - Math.max(0, Math.min(box.height, y));
+        arrow.querySelector('i').style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+      });
+    }
+
+    function centerOnPing(id) {
+      const ping = pings.get(id), surface = currentSurface();
+      if (!ping || !surface) return;
+      const box = surface.container.getBoundingClientRect(), map = surface.wrapper.getBoundingClientRect();
+      surface.pan(box.left + box.width / 2 - (map.left + ping.x * map.width), box.top + box.height / 2 - (map.top + ping.y * map.height));
+      showPing(ping); // laisser le temps de le voir
+    }
+
+    async function openPing(ping) {
+      showPing(ping); // le temps de chargement ne compte pas
+      if (ping.map === 'world') {
+        navigateTo('svgmap');
+      } else if (currentUser.role === 'mj') {
+        gmPointing = true; // sinon le repère resterait invisible
+        updatePointingButtons();
+        if (currentPage !== 'maps') { navigateTo('maps'); await loadGMData(); }
+        selectImage(ping.map);
+      } else if (currentPage === 'maps') {
+        selectPlayerImage(ping.map);
+      } else {
+        localStorage.setItem('fow_selected_image', ping.map);
+        navigateTo('maps');
+      }
+    }
+
     // ========== INSTALLATION SUR L'ÉCRAN D'ACCUEIL ==========
     let installPrompt = null; // fourni par le navigateur quand l'installation est possible
     const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -4220,6 +4512,7 @@
       document.getElementById('login-screen').style.display = 'none';
       navigateTo('maps');
       setupRealtimeSubscriptions();
+      startPointing();
       startHistory();
     }
 
@@ -4462,6 +4755,7 @@
     function navigateTo(page) {
       currentPage = page;
       closeNavMenu(); // Fermer le menu (sans toggle)
+      setTimeout(renderPings);
       if (adminEditing) setSheetReadOnly(true);
       setNoteReturnToGraph(false);
       closeGraphPopup();
@@ -7989,6 +8283,7 @@ Voulez-vous continuer ?
       }
       renderFog();
       resetZoom();
+      renderPings();
     }
 
     function renderFog() {
@@ -8261,6 +8556,7 @@ Voulez-vous continuer ?
     }
 
     function handleGMTouchStart(e) {
+      if (e.target.closest('button')) return; // boutons de zoom et flèches posés sur la carte
       if (e.touches.length === 1) {
         // Single touch = drawing
         e.preventDefault();
@@ -8321,7 +8617,7 @@ Voulez-vous continuer ?
     }
 
     function handleDrawStart(e) {
-      if (isPanning || !fogData) return;
+      if (isPanning || !fogData || gmPointing) return; // en pointage, le pinceau est en pause
       isDrawing = true;
       const pos = getCanvasPosition(e);
       draw(pos.x, pos.y);
@@ -8401,6 +8697,8 @@ Voulez-vous continuer ?
     function updateCanvasTransform() {
       const wrapper = document.getElementById('canvas-wrapper');
       wrapper.style.transform = `translate(-50%, -50%) translate(${panX}px, ${panY}px) scale(${zoom})`;
+      wrapper.style.setProperty('--label-scale', 1 / zoom);
+      placePingArrows();
     }
 
     // ========== PREVIEW & PUBLISH ==========
@@ -8655,6 +8953,7 @@ Voulez-vous continuer ?
       }
       renderMarkers();
       playerResetZoom();
+      renderPings();
     }
 
     function setupPlayerCanvasEvents() {
@@ -8848,6 +9147,8 @@ Voulez-vous continuer ?
     function updatePlayerCanvasTransform() {
       const wrapper = document.getElementById('player-canvas-wrapper');
       wrapper.style.transform = `translate(-50%, -50%) translate(${playerPanX}px, ${playerPanY}px) scale(${playerZoom})`;
+      wrapper.style.setProperty('--label-scale', 1 / playerZoom);
+      placePingArrows();
     }
 
     // ========== EXPORT (PLAYER) ==========
@@ -10400,6 +10701,7 @@ Voulez-vous continuer ?
               svgMapResetZoom();
               if (pendingMapMarker !== null) focusMapMarker(pendingMapMarker);
               pendingMapMarker = null;
+              renderPings();
             });
           });
         } else {
@@ -10940,6 +11242,7 @@ Voulez-vous continuer ?
       wrapper.style.transform = `translate(-50%, -50%) translate(${svgMapPanX}px, ${svgMapPanY}px) scale(${svgMapZoom})`;
       wrapper.style.setProperty('--label-scale', 1 / svgMapZoom);
       document.getElementById('svgmap-zoom-level').textContent = Math.round(svgMapZoom * 100) + '%';
+      placePingArrows();
       if (labelsVisible && svgMapZoom !== labelsZoom) {
         labelsZoom = svgMapZoom;
         requestAnimationFrame(declutterMarkerLabels);
