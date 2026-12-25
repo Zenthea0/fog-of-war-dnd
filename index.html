@@ -5156,6 +5156,12 @@
         [18, 'Aura étendue', "L'aura passe à 9 m."]
       ]
     };
+    // Sorts de serment : seuls ceux déjà accessibles au niveau du paladin sont affichés
+    function oathSpells(...lists) {
+      return level => 'Toujours préparés : ' + [3, 5, 9, 13, 17]
+        .map((min, i) => level >= min ? `${lists[i]} (niv. ${min})` : null).filter(Boolean).join(' ; ') + '.';
+    }
+
     const SUBCLASS_FEATURES = {
       mage: [
         ['évoc', [
@@ -5183,12 +5189,40 @@
         [3, 'Survivance', 'Dépense un Conduit divin pour répartir 5 × niveau de clerc PV.'],
         [6, 'Guérisseur béni', 'Soigner autrui avec un sort vous soigne aussi.'],
         [17, 'Guérison suprême', 'Les dés de soin donnent leur maximum.']]]],
-      paladin: [['dévotion', [
-        [3, 'Sorts du serment de Dévotion', 'Sorts de serment toujours préparés.'],
-        [3, 'Arme sacrée', "Dépense un Conduit divin : Charisme ajouté aux jets d'attaque pendant 10 minutes."],
-        [7, 'Aura de dévotion', "L'aura immunise contre l'état Charmé."],
-        [15, 'Châtiment de protection', "Châtiment divin donne un abri partiel aux alliés dans l'aura."],
-        [20, 'Nimbe sacré', 'Aura de dégâts radiants pendant 10 minutes.']]]]
+      paladin: [
+        ['dévotion', [
+          [3, 'Sorts du serment de Dévotion', oathSpells('protection contre le mal et le bien, bouclier de la foi', 'aide, zone de vérité', "lueur d'espoir, dissipation de la magie", 'liberté de mouvement, gardien de la foi', 'communion, colonne de flamme')],
+          [3, 'Arme sacrée', "Dépense un Conduit divin : Charisme ajouté aux jets d'attaque pendant 10 minutes, dégâts radiants au choix."],
+          [7, 'Aura de dévotion', "L'aura immunise contre l'état Charmé."],
+          [15, 'Châtiment de protection', "Châtiment divin donne un abri partiel aux alliés dans l'aura."],
+          [20, 'Nimbe sacré', 'Action bonus, 10 minutes : dégâts radiants aux ennemis dans l\'aura, avantage aux sauvegardes contre fiélons et morts-vivants. Récupérable avec un emplacement de niveau 5.', 1, 'long']]],
+        ['ancien', [
+          [3, 'Sorts du serment des Anciens', oathSpells('frappe piégeuse, communication avec les animaux', 'foulée brumeuse, rayon de lune', "croissance végétale, protection contre l'énergie", 'tempête de grêle, peau de pierre', 'communion avec la nature, passage par les arbres')],
+          [3, 'Courroux de la nature', 'Action, dépense un Conduit divin : les créatures choisies à 4,50 m font une sauvegarde de Force ou sont entravées 1 minute (nouvel essai à chaque tour).'],
+          [7, 'Aura de garde', "Dans l'aura, vous et vos alliés résistez aux dégâts nécrotiques, psychiques et radiants."],
+          [15, 'Sentinelle impérissable', 'En tombant à 0 PV sans mourir, rester à 1 PV et récupérer 3 × niveau de paladin PV.', 1, 'long'],
+          [20, 'Champion des Anciens', "Action bonus, 1 minute : 10 PV par tour, sorts d'une action lancés en action bonus, désavantage des ennemis de l'aura contre vos sorts et Conduits divins. Récupérable avec un emplacement de niveau 5.", 1, 'long']]],
+        ['gloire', [
+          [3, 'Sorts du serment de Gloire', oathSpells('rayon traçant, héroïsme', 'amélioration de caractéristique, arme magique', "hâte, protection contre l'énergie", 'compulsion, liberté de mouvement', 'mythes et légendes, présence royale de Yolande')],
+          [3, "Châtiment d'exaltation", 'Après Châtiment divin, dépense un Conduit divin : 2d8 + niveau de paladin PV temporaires à répartir entre des créatures à 9 m.'],
+          [3, "Athlète d'exception", "Action bonus, dépense un Conduit divin : pendant 1 heure, avantage en Athlétisme et en Acrobaties, sauts allongés de 3 m."],
+          [7, "Aura d'entrain", "Vitesse +3 m pour vous, et pour les alliés qui entrent dans l'aura ou y commencent leur tour."],
+          [15, 'Défense glorieuse', "Réaction : ajoute votre Charisme à la CA d'une créature touchée à 3 m ; si l'attaque rate, riposte possible.", (l, c) => Math.max(1, getAbilityMod(c.charisma)), 'long'],
+          [20, 'Légende vivante', 'Action bonus, 10 minutes : avantage aux tests de Charisme, une attaque ratée par tour devient réussie, relance des sauvegardes ratées en réaction. Récupérable avec un emplacement de niveau 5.', 1, 'long']]],
+        ['vengeance', [
+          [3, 'Sorts du serment de Vengeance', oathSpells('imprécation, marque du chasseur', 'immobilisation de personne, foulée brumeuse', "hâte, protection contre l'énergie", 'bannissement, porte dimensionnelle', 'immobilisation de monstre, scrutation')],
+          [3, "Vœu d'hostilité", "Pendant l'action Attaque, dépense un Conduit divin : avantage aux attaques contre une créature à 9 m pendant 1 minute. À 0 PV, le vœu peut passer à une autre."],
+          [7, 'Vengeur implacable', "Une attaque d'opportunité réussie réduit la vitesse de la cible à 0 et permet de se déplacer de la moitié de sa vitesse, sans attaque d'opportunité."],
+          [15, 'Esprit de la vengeance', 'Réaction : attaque au corps à corps contre la cible du vœu après une attaque de celle-ci.'],
+          [20, 'Ange vengeur', "Action bonus, 10 minutes : vol de 18 m ; les ennemis qui commencent leur tour dans l'aura font une sauvegarde de Sagesse ou sont effrayés. Récupérable avec un emplacement de niveau 5.", 1, 'long']]],
+        ['gardesort', [
+          [3, 'Sorts du serment du Gardesort', oathSpells('bouclier, détection de la magie', "détection de l'invisibilité, silence", 'contresort, dissipation de la magie', 'liberté de mouvement, sphère résiliente', 'cercle de pouvoir, sanctification')],
+          [3, 'Lien gardien', "Action, dépense un Conduit divin : pendant 1 heure, votre réaction ajoute votre Charisme à la CA d'une créature consentante."],
+          [3, 'Frappe du Gardesort', 'Réaction : attaque au corps à corps contre une créature à portée qui lance un sort.'],
+          [7, 'Aura de Concentration', "Dans l'aura, avantage aux sauvegardes de Constitution pour garder sa concentration."],
+          [15, 'Lame brise-sorts', "Après une Frappe du Gardesort réussie, lance Contresort dans la même réaction. L'emplacement n'est pas perdu si le contresort échoue."],
+          [20, 'Gardesort éternel', "Action bonus, 1 minute : la cible du Lien gardien résiste à tous les dégâts ; dans l'aura, avantage aux sauvegardes contre les sorts et désavantage aux attaques de sort. Récupérable avec un emplacement de niveau 5.", 1, 'long']]]
+      ]
     };
 
     // Capacités automatiques jusqu'au niveau donné
@@ -5197,8 +5231,9 @@
       const sub = (c.subclass || '').toLowerCase();
       const subList = (SUBCLASS_FEATURES[key] || []).find(([word]) => sub.includes(word));
       const build = source => ([lvl, name, description, max, recharge]) => ({
-        lvl, name, description, source,
-        max: typeof max === 'function' ? max(level) : (max || 0), recharge
+        lvl, name, source, recharge,
+        description: typeof description === 'function' ? description(level) : description,
+        max: typeof max === 'function' ? max(level, c) : (max || 0)
       });
       return [
         ...(CLASS_FEATURES[key] || []).map(build('Classe')),
@@ -5823,7 +5858,7 @@
       mage: ['Abjuration', 'Divination', 'Évocation', 'Illusion'],
       roublard: ['Âme acérée', 'Arnaqueur arcanique', 'Assassin', 'Voleur'],
       clerc: ['Guerre', 'Lumière', 'Ruse', 'Vie'],
-      paladin: ['Anciens', 'Dévotion', 'Gloire', 'Vengeance']
+      paladin: ['Anciens', 'Dévotion', 'Gardesort', 'Gloire', 'Vengeance']
     };
     const SHEET_NUMBERS = [
       ...Object.entries(ABILITY_LABELS).map(([key, label]) => ({ key, label, min: 1, max: 30 })),
@@ -5835,6 +5870,8 @@
     function showSheetEditModal() {
       if (sheetReadOnly) return;
       const c = currentCharacter;
+      const choices = SUBCLASS_SUGGESTIONS[getClassKey(c.class_name)] || [];
+      const custom = !!c.subclass && !choices.includes(c.subclass);
       const field = f => `
         <div class="form-group">
           <label for="edit-${f.key}">${f.label}</label>
@@ -5843,9 +5880,13 @@
       const sizes = { TP: 'Très petit', P: 'Petit', M: 'Moyen', G: 'Grand', TG: 'Très grand', Gig: 'Gigantesque' };
       document.getElementById('sheet-edit-body').innerHTML = `
         <div class="form-group">
-          <label for="edit-subclass">Sous-classe, serment ou domaine</label>
-          <input type="text" id="edit-subclass" list="edit-subclass-list" value="${escapeAttr(c.subclass || '')}" oninput="updateSubclassHint()">
-          <datalist id="edit-subclass-list">${(SUBCLASS_SUGGESTIONS[getClassKey(c.class_name)] || []).map(n => `<option value="${n}">`).join('')}</datalist>
+          <label for="edit-subclass-select">Sous-classe, serment ou domaine</label>
+          <select id="edit-subclass-select" onchange="pickSubclass()" ${choices.length ? '' : 'style="display: none;"'}>
+            <option value="">Non choisie</option>
+            ${choices.map(n => `<option value="${n}" ${n === c.subclass ? 'selected' : ''}>${n}</option>`).join('')}
+            <option value="*" ${custom ? 'selected' : ''}>Autre…</option>
+          </select>
+          <input type="text" id="edit-subclass" aria-label="Nom de la sous-classe" placeholder="Nom de la sous-classe" value="${escapeAttr(c.subclass || '')}" oninput="updateSubclassHint()" style="margin-top: 0.5rem; ${custom || !choices.length ? '' : 'display: none;'}">
           <div class="field-hint" id="edit-subclass-hint"></div>
         </div>
         <div class="sheet-edit-grid">${SHEET_NUMBERS.slice(0, 6).map(field).join('')}</div>
@@ -5859,6 +5900,15 @@
         </div>`;
       updateSubclassHint();
       document.getElementById('sheet-edit-modal').classList.add('active');
+    }
+
+    function pickSubclass() {
+      const choice = document.getElementById('edit-subclass-select').value;
+      const input = document.getElementById('edit-subclass');
+      input.style.display = choice === '*' ? '' : 'none';
+      input.value = choice === '*' ? '' : choice;
+      if (choice === '*') input.focus();
+      updateSubclassHint();
     }
 
     function updateSubclassHint() {
