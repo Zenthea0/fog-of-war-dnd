@@ -1240,7 +1240,9 @@
     }
     .graph-filters {
       display: flex;
-      gap: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1rem;
       padding: 0.5rem 1rem;
       background: var(--bg-medium);
       border-bottom: 1px solid var(--border-color);
@@ -1259,8 +1261,61 @@
     .graph-filter-toggle input {
       cursor: pointer;
     }
+    .graph-search {
+      position: relative;
+      flex: 1 1 220px;
+      max-width: 340px;
+    }
+    .graph-search input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.4rem 0.6rem;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 1rem;
+    }
+    .graph-search input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+    .graph-search-results {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 200;
+      max-height: 50vh;
+      overflow-y: auto;
+      background: var(--bg-medium);
+      border: 1px solid var(--accent-gold-dark);
+      border-radius: 6px;
+      box-shadow: 0 4px 20px var(--shadow-dark);
+    }
+    .graph-search-results button, .graph-search-results p {
+      display: block;
+      width: 100%;
+      margin: 0;
+      padding: 0.6rem 0.75rem;
+      background: none;
+      border: none;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.95rem;
+      text-align: left;
+    }
+    .graph-search-results p { color: var(--text-secondary); }
+    .graph-search-results button { cursor: pointer; }
+    .graph-search-results button:hover, .graph-search-results button:focus {
+      background: var(--bg-light);
+      outline: none;
+    }
     .graph-container {
       flex: 1;
+      min-height: 0;
       position: relative;
       overflow: hidden;
     }
@@ -1270,13 +1325,11 @@
     }
     .graph-node {
       cursor: pointer;
-      transition: transform 0.1s;
     }
     .graph-node:hover {
       filter: brightness(1.3);
     }
     .graph-node-icon {
-      font-size: 14px;
       text-anchor: middle;
       dominant-baseline: central;
       pointer-events: none;
@@ -1373,13 +1426,12 @@
       align-items: center;
     }
     .graph-legend {
-      position: absolute;
-      bottom: 1rem;
-      left: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.1rem 1rem;
       background: var(--bg-medium);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      padding: 0.5rem 0.75rem;
+      border-top: 1px solid var(--border-color);
+      padding: 0.3rem 1rem;
       font-size: 0.75rem;
     }
     .graph-legend-item {
@@ -2575,7 +2627,7 @@
     <!-- Note Detail View -->
     <div id="note-detail" class="note-detail" style="display: none;">
       <div class="note-detail-header">
-        <button class="btn btn-sm" onclick="closeNoteDetail()">← Retour</button>
+        <button class="btn btn-sm" id="btn-note-back" onclick="closeNoteDetail()">← Retour</button>
         <div class="note-detail-actions" id="note-detail-actions">
           <button class="btn btn-sm" id="btn-edit-note" onclick="editCurrentNote()">✏️ Modifier</button>
           <button class="btn btn-sm btn-danger" id="btn-delete-note" onclick="deleteCurrentNote()">🗑️ Supprimer</button>
@@ -2609,6 +2661,7 @@
               <!-- Filled by JS -->
             </div>
             <button class="btn btn-sm" id="btn-add-link" onclick="showAddLinkModal()" style="width: 100%; margin-top: 0.5rem;">+ Ajouter un lien</button>
+            <button class="btn btn-sm" onclick="showNoteInGraph(currentNoteId)" style="width: 100%; margin-top: 0.5rem;">🕸️ Voir dans le graphe</button>
           </div>
           <div class="marker-panel">
             <div class="links-panel-header">📍 Position carte</div>
@@ -2685,6 +2738,11 @@
       </div>
     </div>
     <div class="graph-filters">
+      <div class="graph-search" id="graph-search">
+        <input type="search" id="graph-search-input" placeholder="🔍 Rechercher une note…" aria-label="Rechercher une note" autocomplete="off"
+          oninput="renderGraphSearch()" onfocus="renderGraphSearch()" onkeydown="graphSearchKey(event)">
+        <div class="graph-search-results" id="graph-search-results"></div>
+      </div>
       <label class="graph-filter-toggle">
         <input type="checkbox" id="graph-highlight-quests" onchange="updateGraphFilters()">
         <span>🎯 Quêtes actives</span>
@@ -2700,9 +2758,6 @@
       <!-- Tooltip (hover) -->
       <div class="graph-tooltip" id="graph-tooltip"></div>
 
-      <!-- Legend -->
-      <div class="graph-legend" id="graph-legend"></div>
-
       <!-- Popup -->
       <div class="graph-popup" id="graph-popup">
         <div class="graph-popup-header">
@@ -2717,6 +2772,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Legend -->
+    <div class="graph-legend" id="graph-legend"></div>
   </div>
 
   <!-- Characters View -->
@@ -3881,7 +3939,7 @@
           }
           if (kinds.size > (kinds.has('journal') ? 1 : 0)) await refreshOpenNote();
         } else if (currentPage === 'graph') {
-          if (notesChanged || kinds.has('links')) await initGraph(true);
+          if (notesChanged || kinds.has('links')) await initGraph();
         } else if (currentPage === 'svgmap') {
           if (popupNoteId && !notes.some(n => n.id === popupNoteId)) closeMarkerPopup();
           if (labelsVisible) showAllMarkerLabels();
@@ -4017,6 +4075,10 @@
     function navigateTo(page) {
       currentPage = page;
       closeNavMenu(); // Fermer le menu (sans toggle)
+      setNoteReturnToGraph(false);
+      closeGraphPopup();
+      hideGraphTooltip();
+      closeGraphSearch();
 
       // Masquer toutes les vues
       document.getElementById('app').classList.remove('active');
@@ -8828,6 +8890,7 @@ Voulez-vous continuer ?
       currentNoteId = null;
       document.getElementById('note-detail').style.display = 'none';
       document.getElementById('notes-dashboard').style.display = 'block';
+      if (noteReturnToGraph) navigateTo('graph');
     }
 
     function showCreateNoteModal() {
@@ -10333,8 +10396,14 @@ Voulez-vous continuer ?
     let graphG = null;
     let graphZoom = null;
     let graphMode = 'all'; // 'all' or 'focus'
-    let graphSelectedNode = null;
+    let graphSelectedNode = null; // note mise en valeur en mode Focus
     let graphPopupNoteId = null;
+    let graphSize = null; // dernière taille connue de la zone d'affichage
+    let graphAutoFit = true; // tout le graphe reste visible tant qu'on n'a ni zoomé ni déplacé
+    let graphLoadId = 0;
+    let graphSignature = ''; // notes et liens de la dernière disposition
+    let pendingGraphNote = null; // note à montrer dès que le graphe est prêt
+    let noteReturnToGraph = false; // le bouton Retour de la note ramène au graphe
 
     const categoryIcons = {
       'pnj': '👤',
@@ -10368,31 +10437,47 @@ Voulez-vous continuer ?
       return categoryColors[key] || '#777';
     }
 
-    // live : mise à jour en direct, on garde la disposition, le zoom et les filtres
-    async function initGraph(live = false) {
-      const previous = new Map(live && graphSimulation ? graphSimulation.nodes().map(n => [n.id, n]) : []);
-      const previousZoom = live && graphSvg ? d3.zoomTransform(graphSvg.node()) : null;
-      // S'assurer que les notes et liens sont chargés
-      if (notes.length === 0) await loadNotes();
+    // La disposition, le zoom, les filtres et le focus sont conservés d'une visite à l'autre
+    async function initGraph() {
+      const loadId = ++graphLoadId;
+      if (notes.length === 0 || noteCategories.length === 0) await loadNotes();
 
-      // Charger les marqueurs avec leurs positions
-      const { data: markersData } = await db.from('markers').select('*');
-      const markersMap = new Map((markersData || []).map(m => [m.number, m]));
+      const { data: links, error } = await db.from('note_links').select('*');
+      const known = new Set(notes.map(n => n.id));
+      if (links?.some(l => !known.has(l.source_note_id) || !known.has(l.target_note_id))) {
+        // Un lien mène à une note que cet appareil n'a pas encore reçue
+        const { data: freshNotes } = await db.from('notes').select('*').order('updated_at', { ascending: false });
+        if (freshNotes) notes = freshNotes;
+      }
+      if (loadId !== graphLoadId || currentPage !== 'graph') return;
+      if (error) {
+        console.error('Chargement des liens:', error);
+        showToast('Impossible de charger les liens entre les notes', 'error');
+        if (graphSimulation) return;
+      }
+      const noteIds = new Set(notes.map(n => n.id));
+      const noteLinks = (links || []).filter(l => noteIds.has(l.source_note_id) && noteIds.has(l.target_note_id));
 
-      // Charger les liens
-      const { data: links } = await db.from('note_links').select('*');
-      const noteLinks = links || [];
-
-      // Nettoyer le graphe existant
+      // Nettoyer le graphe existant, en gardant la place de chaque note
+      const previous = new Map(graphSimulation ? graphSimulation.nodes().map(n => [n.id, n]) : []);
+      const previousZoom = graphSvg ? d3.zoomTransform(graphSvg.node()) : null;
       if (graphSimulation) graphSimulation.stop();
-      const container = document.getElementById('graph-container');
       const svg = d3.select('#graph-svg');
+      svg.interrupt();
       svg.selectAll('*').remove();
 
-      const width = container.clientWidth;
-      const height = container.clientHeight;
+      // La légende d'abord : sa hauteur réduit la place du graphe
+      buildGraphLegend();
 
       // Construire les données du graphe
+      const previousPosition = (id) => {
+        const place = previous.get(id);
+        if (place) return { x: place.x, y: place.y };
+        // Une nouvelle note apparaît à côté d'une note liée
+        const link = noteLinks.find(l => (l.source_note_id === id && previous.has(l.target_note_id)) || (l.target_note_id === id && previous.has(l.source_note_id)));
+        const neighbour = link && previous.get(link.source_note_id === id ? link.target_note_id : link.source_note_id);
+        return neighbour ? { x: neighbour.x + 30, y: neighbour.y + 30 } : {};
+      };
       const graphNodes = notes.map(note => {
         const category = noteCategories.find(c => c.id === note.category_id);
         const categoryName = category?.name || 'Autre';
@@ -10407,7 +10492,7 @@ Voulez-vous continuer ?
           category: categoryName,
           is_completed: note.is_completed,
           linkCount: linkCount,
-          ...(live ? { x: previous.get(note.id)?.x ?? width / 2, y: previous.get(note.id)?.y ?? height / 2 } : {})
+          ...previousPosition(note.id)
         };
       });
 
@@ -10419,8 +10504,9 @@ Voulez-vous continuer ?
 
       // Setup zoom
       graphZoom = d3.zoom()
-        .scaleExtent([0.1, 4])
+        .scaleExtent([0.05, 4])
         .on('zoom', (event) => {
+          if (event.sourceEvent) graphAutoFit = false; // geste de l'utilisateur
           graphG.attr('transform', event.transform);
         });
 
@@ -10442,7 +10528,7 @@ Voulez-vous continuer ?
         .attr('data-link-type', d => d.linkType);
 
       // Créer les nœuds
-      const nodeSize = (d) => Math.max(10, Math.min(24, 8 + d.linkCount * 2));
+      const nodeSize = graphNodeSize;
 
       const node = graphG.append('g')
         .attr('class', 'nodes')
@@ -10480,32 +10566,52 @@ Voulez-vous continuer ?
       node.append('text')
         .attr('class', 'graph-node-icon')
         .attr('dy', '0.1em')
-        .attr('font-size', d => Math.max(12, nodeSize(d) * 0.7))
+        .attr('font-size', d => Math.max(14, nodeSize(d) * 0.95))
         .text(d => getCategoryIcon(d.category));
 
       // Tooltip natif SVG (fonctionne partout, géré par le navigateur)
       node.append('title')
         .text(d => d.title);
 
-      // Simulation force-directed - tous les nœuds libres
+      const placeAll = () => {
+        link
+          .attr('x1', d => d.source.x)
+          .attr('y1', d => d.source.y)
+          .attr('x2', d => d.target.x)
+          .attr('y2', d => d.target.y);
+        node.attr('transform', d => `translate(${d.x},${d.y})`);
+        if (graphAutoFit) fitGraph();
+      };
+
+      // Simulation force-directed, centrée sur (0, 0) : c'est le zoom qui cadre le graphe
+      const { clientWidth, clientHeight } = document.getElementById('graph-container');
+      const portrait = Math.max(0.5, Math.min(2, clientHeight / clientWidth));
+      graphSvg = svg;
       graphSimulation = d3.forceSimulation(graphNodes)
         .force('link', d3.forceLink(graphEdges).id(d => d.id).distance(50).strength(0.8)) // Liens plus courts et plus forts
         .force('charge', d3.forceManyBody().strength(-150)) // Répulsion réduite
         .force('collision', d3.forceCollide().radius(d => nodeSize(d) + 10))
-        .force('center', d3.forceCenter(width / 2, height / 2))
-        .force('x', d3.forceX(width / 2).strength(0.05)) // Attraction douce vers le centre X
-        .force('y', d3.forceY(height / 2).strength(0.05)) // Attraction douce vers le centre Y
-        .alpha(live ? 0.15 : 1) // en direct, un léger réajustement suffit
+        .force('center', d3.forceCenter(0, 0))
+        .force('x', d3.forceX(0).strength(0.05 * portrait)) // Le graphe prend la forme de l'écran
+        .force('y', d3.forceY(0).strength(0.05 / portrait))
         .alphaDecay(0.01) // Simulation plus longue pour mieux converger
-        .on('tick', () => {
-          link
-            .attr('x1', d => d.source.x)
-            .attr('y1', d => d.source.y)
-            .attr('x2', d => d.target.x)
-            .attr('y2', d => d.target.y);
-
-          node.attr('transform', d => `translate(${d.x},${d.y})`);
-        });
+        .stop();
+      if (previous.size === 0) {
+        // Première ouverture : calculer la disposition avant de l'afficher (0,4 s au plus)
+        const start = performance.now();
+        while (graphSimulation.alpha() > graphSimulation.alphaMin() && performance.now() - start < 400) graphSimulation.tick();
+      } else {
+        // Ensuite, un léger réajustement, seulement si des notes ou des liens ont changé
+        graphSimulation.alpha(graphSignature === signature() ? 0 : 0.15);
+      }
+      graphSignature = signature();
+      function signature() {
+        return JSON.stringify([graphNodes.map(n => n.id).sort(), noteLinks.map(l => l.source_note_id + l.target_note_id).sort()]);
+      }
+      if (previousZoom) svg.call(graphZoom.transform, previousZoom);
+      placeAll();
+      graphSimulation.on('tick', placeAll);
+      if (graphSimulation.alpha() > graphSimulation.alphaMin()) graphSimulation.restart();
 
       // Fermer la popup au clic sur le fond
       svg.on('click', () => {
@@ -10553,16 +10659,140 @@ Voulez-vous continuer ?
         hideGraphTooltip();
       };
 
-      // Générer la légende
-      buildGraphLegend();
+      updateGraphFilters();
+      if (graphPopupNoteId && !noteIds.has(graphPopupNoteId)) closeGraphPopup();
+      if (graphMode === 'focus' && noteIds.has(graphSelectedNode)) highlightConnections(graphSelectedNode);
+      else graphSelectedNode = null;
 
-      graphSvg = svg;
-      if (previousZoom) svg.call(graphZoom.transform, previousZoom);
-      if (live) {
-        updateGraphFilters();
-        if (graphPopupNoteId && !notes.some(n => n.id === graphPopupNoteId)) closeGraphPopup();
+      graphResized();
+      if (!graphResizeObserver) {
+        graphResizeObserver = new ResizeObserver(graphResized);
+        graphResizeObserver.observe(document.getElementById('graph-container'));
+      }
+
+      if (pendingGraphNote) focusGraphNote(pendingGraphNote);
+      pendingGraphNote = null;
+    }
+
+    let graphResizeObserver = null;
+
+    function graphNodeSize(d) {
+      return Math.max(10, Math.min(24, 8 + d.linkCount * 2));
+    }
+
+    // Écran tourné, fenêtre redimensionnée : tout recadrer, ou garder le même point au centre
+    function graphResized() {
+      const { clientWidth: width, clientHeight: height } = document.getElementById('graph-container');
+      if (!width || !height || !graphSvg) return;
+      const old = graphSize;
+      graphSize = { width, height };
+      if (!old || (old.width === width && old.height === height)) return;
+      if (graphAutoFit) {
+        fitGraph();
+      } else {
+        const t = d3.zoomTransform(graphSvg.node());
+        graphSvg.interrupt();
+        graphSvg.call(graphZoom.transform, d3.zoomIdentity.translate(t.x + (width - old.width) / 2, t.y + (height - old.height) / 2).scale(t.k));
       }
     }
+
+    const graphBox = d => { const r = graphNodeSize(d); return { left: d.x - r, right: d.x + r, top: d.y - r, bottom: d.y + r }; };
+
+    // Cadre la vue sur des notes (toutes par défaut)
+    function fitGraph({ boxes = graphSimulation.nodes().map(graphBox), maxScale = 1.2, animate = false } = {}) {
+      const { clientWidth: width, clientHeight: height } = document.getElementById('graph-container');
+      if (!width || !height || boxes.length === 0) return;
+      const left = d3.min(boxes, b => b.left), right = d3.max(boxes, b => b.right);
+      const top = d3.min(boxes, b => b.top), bottom = d3.max(boxes, b => b.bottom);
+      const scale = Math.max(0.05, Math.min(maxScale, (width - 40) / (right - left), (height - 40) / (bottom - top)));
+      const view = d3.zoomIdentity
+        .translate(width / 2 - (left + right) / 2 * scale, height / 2 - (top + bottom) / 2 * scale)
+        .scale(scale);
+      (animate ? graphSvg.transition().duration(500) : graphSvg.interrupt()).call(graphZoom.transform, view);
+    }
+
+    // Montre une note et ses liens (recherche, ou « Voir dans le graphe »)
+    function focusGraphNote(noteId) {
+      const target = graphSimulation?.nodes().find(n => n.id === noteId);
+      if (!target) {
+        showToast('Cette note n\'est plus dans le graphe', 'error');
+        return;
+      }
+      closeGraphPopup();
+      hideGraphTooltip();
+      setGraphMode('focus');
+      highlightConnections(noteId);
+      graphAutoFit = false;
+      graphSimulation.stop();
+      // Cadrer la note, ses voisines et leurs noms
+      const boxes = d3.selectAll('.graph-node:not(.dimmed)').nodes().map(el => {
+        const d = d3.select(el).datum();
+        const box = graphBox(d);
+        const label = el.querySelector('.focus-label')?.getBBox();
+        return label ? {
+          left: Math.min(box.left, d.x + label.x), right: Math.max(box.right, d.x + label.x + label.width),
+          top: Math.min(box.top, d.y + label.y), bottom: Math.max(box.bottom, d.y + label.y + label.height)
+        } : box;
+      });
+      fitGraph({ boxes, maxScale: 1.8, animate: true });
+    }
+
+    function showNoteInGraph(noteId) {
+      pendingGraphNote = noteId;
+      navigateTo('graph');
+    }
+
+    function setNoteReturnToGraph(value) {
+      noteReturnToGraph = value;
+      document.getElementById('btn-note-back').textContent = value ? '← Retour au graphe' : '← Retour';
+    }
+
+    // Recherche d'une note dans le graphe
+    function findGraphNotes() {
+      const query = normalizeSearch(document.getElementById('graph-search-input').value.trim());
+      if (!query || !graphSimulation) return [];
+      const rank = n => { const i = normalizeSearch(n.title).indexOf(query); return i < 0 ? 2 : i > 0 ? 1 : 0; };
+      return graphSimulation.nodes().filter(n => rank(n) < 2)
+        .sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, 'fr', { numeric: true }))
+        .slice(0, 20);
+    }
+
+    function renderGraphSearch() {
+      const box = document.getElementById('graph-search-results');
+      const found = findGraphNotes();
+      box.replaceChildren(...found.map(n => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = `${getCategoryIcon(n.category)} ${n.title}`;
+        button.onclick = () => pickGraphNote(n.id);
+        return button;
+      }));
+      if (found.length === 0) box.innerHTML = '<p>Aucune note trouvée</p>';
+      box.style.display = document.getElementById('graph-search-input').value.trim() ? 'block' : 'none';
+    }
+
+    function graphSearchKey(event) {
+      if (event.key === 'Escape') closeGraphSearch();
+      if (event.key !== 'Enter') return;
+      const [first] = findGraphNotes();
+      if (first) pickGraphNote(first.id);
+    }
+
+    function pickGraphNote(noteId) {
+      closeGraphSearch();
+      focusGraphNote(noteId);
+    }
+
+    function closeGraphSearch() {
+      const input = document.getElementById('graph-search-input');
+      input.value = '';
+      input.blur(); // referme le clavier du téléphone
+      document.getElementById('graph-search-results').style.display = 'none';
+    }
+
+    document.addEventListener('pointerdown', event => {
+      if (!event.target.closest('#graph-search')) document.getElementById('graph-search-results').style.display = 'none';
+    });
 
     function buildGraphLegend() {
       const legend = document.getElementById('graph-legend');
@@ -10574,7 +10804,7 @@ Voulez-vous continuer ?
       legend.innerHTML = usedCategories.map(cat => `
         <div class="graph-legend-item">
           <span style="color: ${getCategoryColor(cat)}; font-size: 1rem;">${getCategoryIcon(cat)}</span>
-          <span>${cat}</span>
+          <span>${escapeHtml(cat)}</span>
         </div>
       `).join('');
     }
@@ -10586,6 +10816,7 @@ Voulez-vous continuer ?
     }
 
     function dragged(event, d) {
+      graphAutoFit = false; // ne pas recadrer sous le doigt
       d.fx = event.x;
       d.fy = event.y;
     }
@@ -10680,6 +10911,7 @@ Voulez-vous continuer ?
       if (graphPopupNoteId) {
         const noteIdToOpen = graphPopupNoteId;
         closeGraphPopup();
+        setNoteReturnToGraph(true);
 
         currentPage = 'notes';
 
@@ -10722,16 +10954,23 @@ Voulez-vous continuer ?
 
       // Afficher/masquer les téléportations
       d3.selectAll('.graph-link[data-link-type="teleport"]').classed('hidden', !showTeleports);
+      if (graphMode === 'focus' && graphSelectedNode) highlightConnections(graphSelectedNode);
     }
 
     function highlightConnections(nodeId) {
+      graphSelectedNode = nodeId;
       // Trouver tous les nœuds connectés
       const connectedIds = new Set([nodeId]);
 
-      d3.selectAll('.graph-link').each(function(d) {
+      d3.selectAll('.graph-link:not(.hidden)').each(function(d) { // pas les téléportations masquées
         if (d.source.id === nodeId) connectedIds.add(d.target.id);
         if (d.target.id === nodeId) connectedIds.add(d.source.id);
       });
+
+      // Les noms partent vers l'extérieur ; celui de la note choisie va du côté le plus dégagé
+      const center = graphSimulation.nodes().find(n => n.id === nodeId);
+      const neighbours = graphSimulation.nodes().filter(n => connectedIds.has(n.id) && n.id !== nodeId);
+      const centerBelow = neighbours.filter(n => n.y < center.y).length > neighbours.length / 2;
 
       // Appliquer le dimming
       d3.selectAll('.graph-node').classed('dimmed', d => !connectedIds.has(d.id));
@@ -10750,20 +10989,32 @@ Voulez-vous continuer ?
 
         if (connectedIds.has(d.id) && d.id !== nodeId) {
           // Ajouter un label
-          const nodeRadius = Math.max(10, Math.min(24, 8 + d.linkCount * 2));
+          const nodeRadius = graphNodeSize(d);
+          const onLeft = d.x < center.x;
           group.append('text')
             .attr('class', 'focus-label')
-            .attr('x', nodeRadius + 5)
+            .attr('x', onLeft ? -nodeRadius - 5 : nodeRadius + 5)
+            .attr('text-anchor', onLeft ? 'end' : 'start')
             .attr('y', 4)
             .attr('fill', '#fff')
             .attr('font-size', '11px')
             .attr('font-weight', '500')
             .text(d.title.length > 20 ? d.title.substring(0, 18) + '…' : d.title);
+        } else if (d.id === nodeId) {
+          group.append('text')
+            .attr('class', 'focus-label')
+            .attr('y', centerBelow ? graphNodeSize(d) + 16 : -graphNodeSize(d) - 7)
+            .attr('text-anchor', 'middle')
+            .attr('fill', '#e3c754')
+            .attr('font-size', '13px')
+            .attr('font-weight', '600')
+            .text(d.title.length > 32 ? d.title.substring(0, 30) + '…' : d.title);
         }
       });
     }
 
     function clearHighlight() {
+      graphSelectedNode = null;
       d3.selectAll('.graph-node').classed('dimmed', false);
       d3.selectAll('.graph-link').classed('dimmed', false);
       d3.selectAll('.graph-link').classed('highlighted', false);
@@ -10772,12 +11023,9 @@ Voulez-vous continuer ?
     }
 
     function resetGraphZoom() {
-      if (graphSvg && graphZoom) {
-        graphSvg.transition().duration(500).call(
-          graphZoom.transform,
-          d3.zoomIdentity
-        );
-      }
+      if (!graphSvg || !graphZoom) return;
+      graphAutoFit = true;
+      fitGraph({ animate: true });
     }
   </script>
 </body>
