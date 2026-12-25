@@ -2795,6 +2795,12 @@
           🧙 Mon personnage
         </button>
       </div>
+
+      <!-- Administrateur : accès direct à toutes les fiches -->
+      <div id="characters-picker" style="display: none; margin-top: 2.5rem;">
+        <h3 style="color: var(--accent-gold); margin-bottom: 1rem;">📜 Fiches des personnages</h3>
+        <div id="characters-picker-list" style="display: flex; flex-direction: column; gap: 0.75rem; max-width: 420px; margin: 0 auto;"><!-- Rempli par JS --></div>
+      </div>
     </div>
 
     <!-- Vue globale -->
@@ -4140,6 +4146,27 @@
       document.getElementById('characters-choice').style.display = 'block';
       document.getElementById('characters-global').style.display = 'none';
       document.getElementById('characters-individual').style.display = 'none';
+
+      const isAdmin = currentUser.role === 'admin';
+      document.getElementById('characters-picker').style.display = isAdmin ? 'block' : 'none';
+      if (isAdmin) {
+        renderCharacterPicker();
+        loadCharactersGlobal();
+        subscribeToCharacters();
+      } else {
+        document.getElementById('btn-my-character').style.display = '';
+      }
+    }
+
+    // Une fiche par ligne ; « Mon personnage » n'apparaît que si l'administrateur en a un
+    function renderCharacterPicker(message = 'Aucun personnage enregistré.') {
+      if (currentUser.role !== 'admin') return;
+      document.getElementById('btn-my-character').style.display = globalCharacters.some(c => c.user_id === currentUser.id) ? '' : 'none';
+      document.getElementById('characters-picker-list').innerHTML = globalCharacters.map((c, i) => `
+        <button class="btn" onclick="openCharacterFromGlobal(${i}, true)" style="display: flex; padding: 0.9rem 1rem; justify-content: space-between; gap: 1rem; text-align: left;">
+          <strong>${escapeHtml(c.name || 'Sans nom')}</strong>
+          <span style="color: var(--text-secondary);">${escapeHtml(c.class_name)} · Niv. ${c.level}</span>
+        </button>`).join('') || `<p class="sheet-empty">${message}</p>`;
     }
 
     function showCharactersGlobal() {
@@ -4161,6 +4188,7 @@
     let currentCharacter = null;
     let sheetReadOnly = false; // true quand le MJ ou l'admin consulte la fiche d'un joueur
     let globalCharacters = [];
+    let sheetFromPicker = false; // fiche ouverte depuis la page de choix : Retour y ramène
     let charactersChannel = null;
     let charactersReloadTimer = null;
     let characterSpellSlots = {}; // {level: {used: n, max: m}}
@@ -5811,10 +5839,12 @@
       if (error) {
         console.error('Erreur chargement personnages:', error);
         list.innerHTML = '<p class="sheet-empty">Impossible de charger les personnages. Réessayez avec ↻.</p>';
+        renderCharacterPicker('Impossible de charger les personnages. Vérifiez la connexion puis revenez sur cette page.');
         return;
       }
       globalCharacters = data || [];
       renderCharactersGlobal();
+      renderCharacterPicker();
 
       // Fiche ouverte en lecture seule : la rafraîchir aussi
       if (sheetReadOnly && currentCharacter && document.getElementById('characters-individual').style.display !== 'none') {
@@ -5866,9 +5896,10 @@
       }).join('');
     }
 
-    function openCharacterFromGlobal(index) {
+    function openCharacterFromGlobal(index, fromPicker = false) {
       const c = globalCharacters[index];
       if (!c || !canOpenSheet(c)) return;
+      sheetFromPicker = fromPicker;
       if (c.user_id === currentUser.id) return showMyCharacter(); // sa propre fiche reste modifiable
       setSheetReadOnly(true);
       document.getElementById('characters-choice').style.display = 'none';
@@ -6507,7 +6538,7 @@
     function backToCharactersChoice() {
       // Fiche consultée depuis la vue globale, ou MJ : retour à la vue globale
       const fromSheet = document.getElementById('characters-individual').style.display !== 'none';
-      if (currentUser.role === 'mj' || (sheetReadOnly && fromSheet)) {
+      if (currentUser.role === 'mj' || (sheetReadOnly && fromSheet && !sheetFromPicker)) {
         showCharactersGlobal();
       } else {
         showCharactersChoice();
