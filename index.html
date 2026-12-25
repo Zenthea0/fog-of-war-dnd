@@ -2396,6 +2396,80 @@
       .character-tabs { overflow-x: auto; }
       .character-tab { flex: 0 0 auto; padding: 0.75rem 0.85rem; white-space: nowrap; }
     }
+    /* Carte du monde et graphe : doigt et petits écrans */
+    .marker-popup, .graph-popup { flex-direction: column; }
+    .marker-popup-content, .graph-popup-content { min-height: 0; }
+    .graph-node.selected circle { stroke: var(--accent-gold-light); stroke-width: 5; }
+    .toast-container { pointer-events: none; }
+    #btn-import-svg { align-items: center; }
+    .svgmap-container { touch-action: none; }
+    .marker-popup { touch-action: auto; }
+
+    @media (pointer: coarse), (max-width: 600px) {
+      :is(.svgmap-view, .graph-view) :is(button, .graph-filter-toggle, .graph-search input) { min-height: 44px; }
+      :is(.svgmap-view, .graph-view) :is(.menu-btn, .btn-icon) { min-width: 44px; }
+      :is(.svgmap-header, .graph-header) .menu-btn { margin: 0; }
+      :is(.marker-popup-header, .graph-popup-header) .btn { min-width: 44px; padding: 0; }
+      .graph-filter-toggle input { width: 20px; height: 20px; }
+      .svgmap-zoom-controls { padding: 0.25rem; }
+    }
+
+    /* Téléphone : barres resserrées, fiche en panneau fixe */
+    @media (max-width: 600px), (max-height: 500px) {
+      .hide-compact { display: none; }
+      :is(.svgmap-header, .graph-header) { padding: 0.25rem 0.5rem; gap: 0.25rem 0.5rem; }
+      :is(.svgmap-header, .graph-header) h1 { font-size: 1.2rem; white-space: nowrap; }
+      .graph-header { flex-wrap: nowrap; }
+      .graph-filters { padding: 0.25rem 0.5rem; gap: 0 1rem; }
+      .graph-legend { padding: 0.1rem 0.5rem; gap: 0 0.75rem; }
+      .svgmap-header-right { min-width: 0; max-width: 100%; }
+      .svgmap-header-right .btn { align-items: center; padding: 0 0.7rem; white-space: nowrap; }
+      .level-buttons { min-width: 0; overflow-x: auto; }
+      .level-btn { flex-shrink: 0; padding: 0 0.7rem; white-space: nowrap; }
+      .svgmap-zoom-controls { right: 0.5rem; bottom: 0.5rem; }
+
+      .marker-popup, .graph-popup {
+        left: 0; right: 0; bottom: 0;
+        width: auto; max-width: none; max-height: 60%;
+        border-width: 1px 0 0;
+        border-radius: 12px 12px 0 0;
+      }
+      .marker-popup-content, .graph-popup-content { max-height: none; }
+    }
+    @media (max-width: 600px) {
+      .graph-search { flex-basis: 100%; max-width: none; }
+    }
+    @media (max-width: 370px) {
+      .graph-header { gap: 0.25rem; }
+      .graph-header h1 { gap: 0; font-size: 1.05rem; letter-spacing: 0; }
+      .graph-header-controls { gap: 0.25rem; }
+      .mode-toggle button { padding: 0 0.6rem; }
+      .svgmap-header-right { gap: 0.25rem; }
+      .svgmap-header-right .btn, .level-btn { padding: 0 0.45rem; letter-spacing: 0; }
+    }
+
+    /* Téléphone couché : une seule barre, fiche sur le côté */
+    @media (max-height: 500px) {
+      .graph-view { flex-flow: row wrap; align-content: flex-start; }
+      .graph-header, .graph-filters { box-sizing: border-box; height: 52px; }
+      .graph-header { flex: 0 0 auto; }
+      .graph-filters { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; gap: 0 0.75rem; }
+      .graph-filter-toggle { white-space: nowrap; }
+      .graph-search { flex: 1 1 80px; min-width: 80px; max-width: none; }
+      .graph-container { flex: 0 0 100%; height: calc(100% - 52px); }
+      .graph-legend, .svgmap-zoom-controls .zoom-level { display: none; }
+      .marker-popup, .graph-popup {
+        top: 0; right: auto;
+        width: min(300px, 45%); max-height: none;
+        border-width: 0 1px 0 0;
+        border-radius: 0;
+      }
+      .marker-popup-footer, .graph-popup-footer { margin-top: auto; }
+    }
+    @media (max-height: 500px) and (max-width: 850px) {
+      .graph-filter-toggle .filter-name { display: none; }
+    }
+
   </style>
 </head>
 <body>
@@ -2691,7 +2765,7 @@
         </div>
         <button class="btn btn-sm" id="btn-show-labels" onclick="toggleMarkerLabels()">🏷️ Labels</button>
         <input type="file" id="svg-upload-input" accept="image/svg+xml,.svg,*/*" onchange="uploadSvgMap(event)" class="hidden">
-        <button class="btn btn-sm" id="btn-import-svg" onclick="document.getElementById('svg-upload-input').click()">📤 Importer SVG</button>
+        <button class="btn btn-sm" id="btn-import-svg" onclick="document.getElementById('svg-upload-input').click()">📤 Importer<span class="hide-compact">&nbsp;SVG</span></button>
       </div>
     </header>
 
@@ -2713,18 +2787,18 @@
         <button class="btn btn-icon" onclick="svgMapZoomOut()">➖</button>
         <button class="btn btn-icon" onclick="svgMapResetZoom()">↺</button>
       </div>
-    </div>
 
-    <!-- Note preview popup -->
-    <div class="marker-popup" id="marker-popup" style="display: none;">
-      <div class="marker-popup-header">
-        <span class="marker-popup-category" id="popup-category"></span>
-        <span class="marker-popup-title" id="popup-title"></span>
-        <button class="btn btn-sm" onclick="closeMarkerPopup()">✕</button>
-      </div>
-      <div class="marker-popup-content" id="popup-content"></div>
-      <div class="marker-popup-footer">
-        <button class="btn btn-sm btn-primary" onclick="openNoteFromPopup()">Ouvrir la note</button>
+      <!-- Note preview popup -->
+      <div class="marker-popup" id="marker-popup" style="display: none;">
+        <div class="marker-popup-header">
+          <span class="marker-popup-category" id="popup-category"></span>
+          <span class="marker-popup-title" id="popup-title"></span>
+          <button class="btn btn-sm" onclick="closeMarkerPopup()">✕</button>
+        </div>
+        <div class="marker-popup-content" id="popup-content"></div>
+        <div class="marker-popup-footer">
+          <button class="btn btn-sm btn-primary" onclick="openNoteFromPopup()">Ouvrir la note</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2732,13 +2806,13 @@
   <!-- Graph View -->
   <div id="graph-view" class="graph-view" style="display: none;">
     <div class="graph-header">
-      <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 🕸️ Graphe des liens</h1>
+      <h1><button class="menu-btn" onclick="toggleNavMenu()">☰</button> 🕸️ Graphe<span class="hide-compact"> des liens</span></h1>
       <div class="graph-header-controls">
         <div class="mode-toggle">
           <button id="mode-all" class="active" onclick="setGraphMode('all')">Tout</button>
           <button id="mode-focus" onclick="setGraphMode('focus')">Focus</button>
         </div>
-        <button class="btn btn-sm" onclick="resetGraphZoom()">↺ Recentrer</button>
+        <button class="btn btn-sm" onclick="resetGraphZoom()" aria-label="Recentrer" title="Recentrer">↺<span class="hide-compact"> Recentrer</span></button>
       </div>
     </div>
     <div class="graph-filters">
@@ -2748,12 +2822,12 @@
         <div class="graph-search-results" id="graph-search-results"></div>
       </div>
       <label class="graph-filter-toggle">
-        <input type="checkbox" id="graph-highlight-quests" onchange="updateGraphFilters()">
-        <span>🎯 Quêtes actives</span>
+        <input type="checkbox" id="graph-highlight-quests" aria-label="Quêtes actives" onchange="updateGraphFilters()">
+        <span>🎯<span class="filter-name"> Quêtes actives</span></span>
       </label>
       <label class="graph-filter-toggle">
-        <input type="checkbox" id="graph-show-teleports" checked onchange="updateGraphFilters()">
-        <span>🌀 Téléportations</span>
+        <input type="checkbox" id="graph-show-teleports" aria-label="Téléportations" checked onchange="updateGraphFilters()">
+        <span>🌀<span class="filter-name"> Téléportations</span></span>
       </label>
     </div>
     <div class="graph-container" id="graph-container">
@@ -3803,6 +3877,33 @@
       toast.textContent = message;
       container.appendChild(toast);
       setTimeout(() => toast.remove(), 3000);
+    }
+
+    // ========== FICHES SUR LA CARTE ET LE GRAPHE ==========
+    let lastPointerType = 'mouse'; // 'touch' : on accepte un appui à côté de la cible
+    document.addEventListener('pointerdown', event => { lastPointerType = event.pointerType; }, true);
+    const TOUCH_RADIUS = 22;
+
+    // Affiche une fiche à côté de l'élément touché. Sur téléphone, le CSS en fait un panneau fixe :
+    // on renvoie alors le déplacement à appliquer à la vue pour que l'élément reste visible.
+    function placePopup(popup, container, target) {
+      popup.style.display = 'flex';
+      const box = container.getBoundingClientRect(), rect = target.getBoundingClientRect();
+      const x = rect.left + rect.width / 2 - box.left, y = rect.top + rect.height / 2 - box.top;
+      const sideways = matchMedia('(max-height: 500px)').matches;
+      if (sideways || matchMedia('(max-width: 600px)').matches) {
+        popup.style.left = popup.style.top = '';
+        const margin = 30;
+        return sideways
+          ? { dx: Math.max(0, popup.offsetWidth + margin - x), dy: 0 }
+          : { dx: 0, dy: Math.min(0, popup.offsetTop - margin - y) };
+      }
+      const gap = rect.width / 2 + 12;
+      const width = popup.offsetWidth, height = popup.offsetHeight;
+      const left = x + gap + width <= box.width - 10 ? x + gap : x - gap - width;
+      popup.style.left = Math.max(10, Math.min(left, box.width - width - 10)) + 'px';
+      popup.style.top = Math.max(10, Math.min(y + 12, box.height - height - 10)) + 'px';
+      return { dx: 0, dy: 0 };
     }
 
     // ========== INIT ==========
@@ -9831,6 +9932,8 @@ Voulez-vous continuer ?
     let activeLevels = new Set();
     let popupNoteId = null;
 
+    let popupMarkerNumber = null;
+    let svgMapAutoFit = true; // toute la carte reste visible tant qu'on n'a ni zoomé ni déplacé
     let pendingMapMarker = null; // marqueur à montrer dès que la carte est affichée
     let focusedMarker = null;
 
@@ -9842,6 +9945,17 @@ Voulez-vous continuer ?
     function clearMapFocus() {
       focusedMarker = null;
       document.querySelectorAll('#svgmap-content .marker-focus').forEach(el => el.remove());
+    }
+
+    // x et y : position sur la carte, de 0 à 1
+    function addMarkerRing(x, y, markerSize) {
+      const ring = document.createElement('div');
+      ring.className = 'marker-focus';
+      ring.style.left = x * 100 + '%';
+      ring.style.top = y * 100 + '%';
+      ring.style.width = ring.style.height = Math.max(48, markerSize * svgMapZoom * 1.8) + 'px';
+      document.getElementById('svgmap-content').appendChild(ring);
+      return ring;
     }
 
     // Centre la carte sur un marqueur et l'entoure
@@ -9865,15 +9979,10 @@ Voulez-vous continuer ?
       svgMapPanY = (0.5 - y) * content.offsetHeight * svgMapZoom;
       focusedMarker = number;
 
-      const ring = document.createElement('div');
-      ring.className = 'marker-focus';
-      ring.style.left = x * 100 + '%';
-      ring.style.top = y * 100 + '%';
-      ring.style.width = ring.style.height = Math.max(48, markerSize * svgMapZoom * 1.8) + 'px';
+      const ring = addMarkerRing(x, y, markerSize);
       const title = document.createElement('span');
       title.textContent = notes.find(n => n.marker_id === number)?.title || '';
       ring.appendChild(title);
-      content.appendChild(ring);
       updateSvgMapTransform();
     }
 
@@ -10002,8 +10111,6 @@ Voulez-vous continuer ?
               pendingMapMarker = null;
             });
           });
-
-          showToast(`Carte chargée (${svg.getAttribute('width')}x${svg.getAttribute('height')})`, 'success');
         } else {
           throw new Error('Élément SVG non trouvé dans le fichier');
         }
@@ -10090,7 +10197,7 @@ Voulez-vous continuer ?
           const match = markerId.match(/marqueur_(\d+)/);
           if (match) {
             const markerNumber = parseInt(match[1]);
-            showMarkerPopup(markerNumber, e);
+            showMarkerPopup(markerNumber);
           }
         });
       });
@@ -10181,7 +10288,39 @@ Voulez-vous continuer ?
       return true;
     }
 
-    async function showMarkerPopup(markerNumber, event) {
+    // Marqueur le plus proche d'un appui au doigt
+    function nearestMarker(x, y) {
+      let best = null, bestDistance = TOUCH_RADIUS;
+      document.querySelectorAll('#svgmap-content [id^="marqueur_"]').forEach(el => {
+        const r = el.getBoundingClientRect();
+        const distance = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+        if (r.width && distance <= bestDistance) { best = el; bestDistance = distance; }
+      });
+      return best && parseInt(best.id.slice(9));
+    }
+
+    function placeMarkerPopup() {
+      const target = [...document.querySelectorAll('#svgmap-content [id^="marqueur_"]')]
+        .find(el => parseInt(el.id.slice(9)) === popupMarkerNumber);
+      if (!target) return;
+      const { dx, dy } = placePopup(document.getElementById('marker-popup'), document.getElementById('svgmap-container'), target);
+      if (!dx && !dy) return;
+      const autoFit = svgMapAutoFit;
+      svgMapPanX += dx;
+      svgMapPanY += dy;
+      updateSvgMapTransform();
+      svgMapAutoFit = autoFit;
+    }
+
+    // Écran tourné, fenêtre redimensionnée : recadrer, sauf si on a zoomé ou déplacé (le centre reste alors en place)
+    function svgMapResized() {
+      const { clientWidth, clientHeight } = document.getElementById('svgmap-container');
+      if (currentPage !== 'svgmap' || !clientWidth || !clientHeight || !document.querySelector('#svgmap-content svg')) return;
+      if (svgMapAutoFit) svgMapResetZoom();
+      if (popupNoteId) placeMarkerPopup();
+    }
+
+    async function showMarkerPopup(markerNumber) {
       // Chercher la note associée à ce numéro de marqueur
       const marker = markers.find(m => m.number === markerNumber);
       if (!marker) {
@@ -10205,25 +10344,23 @@ Voulez-vous continuer ?
       document.getElementById('popup-title').textContent = note.title;
       document.getElementById('popup-content').innerHTML = preview;
 
-      const popup = document.getElementById('marker-popup');
+      popupMarkerNumber = markerNumber;
+      placeMarkerPopup();
 
-      // Positionner le popup près du clic
-      const container = document.getElementById('svgmap-container');
-      const rect = container.getBoundingClientRect();
-      let x = event.clientX - rect.left + 10;
-      let y = event.clientY - rect.top + 10;
-
-      // Éviter que le popup sorte de l'écran
-      if (x + 310 > rect.width) x = rect.width - 320;
-      if (y + 200 > rect.height) y = rect.height - 210;
-
-      popup.style.left = x + 'px';
-      popup.style.top = y + 'px';
-      popup.style.display = 'block';
+      // Montrer quel marqueur est choisi
+      document.querySelectorAll('.marker-focus.for-popup').forEach(el => el.remove());
+      const target = [...document.querySelectorAll('#svgmap-content [id^="marqueur_"]')].find(el => parseInt(el.id.slice(9)) === markerNumber);
+      if (target && focusedMarker !== markerNumber) {
+        clearMapFocus();
+        const r = target.getBoundingClientRect(), box = document.querySelector('#svgmap-content svg').getBoundingClientRect();
+        addMarkerRing((r.left + r.width / 2 - box.left) / box.width, (r.top + r.height / 2 - box.top) / box.height, Math.max(r.width, r.height) / svgMapZoom)
+          .classList.add('for-popup');
+      }
     }
 
     function closeMarkerPopup() {
       document.getElementById('marker-popup').style.display = 'none';
+      document.querySelectorAll('.marker-focus.for-popup').forEach(el => el.remove());
       popupNoteId = null;
     }
 
@@ -10391,8 +10528,14 @@ Voulez-vous continuer ?
       let isPanning = false;
       let startX, startY;
 
+      new ResizeObserver(svgMapResized).observe(container);
+
       // Fermer le popup quand on clique ailleurs
       container.addEventListener('click', (e) => {
+        if (lastPointerType !== 'mouse' && !svgMapDragged && !e.target.closest('.marker-popup, .svgmap-zoom-controls, [id^="marqueur_"]')) {
+          const number = nearestMarker(e.clientX, e.clientY);
+          if (number !== null) return showMarkerPopup(number);
+        }
         if (!e.target.closest('.marker-popup') && !e.target.closest('[id^="marqueur_"]')) {
           closeMarkerPopup();
           if (!svgMapDragged && !e.target.closest('.svgmap-zoom-controls')) clearMapFocus();
@@ -10427,6 +10570,7 @@ Voulez-vous continuer ?
 
       // Wheel zoom centré sur le curseur
       container.addEventListener('wheel', (e) => {
+        if (e.target.closest('.marker-popup')) return; // faire défiler le texte de la fiche
         e.preventDefault();
         const rect = container.getBoundingClientRect();
         const mouseX = e.clientX - rect.left - rect.width / 2;
@@ -10444,6 +10588,7 @@ Voulez-vous continuer ?
       let pinchCenterY = 0;
 
       container.addEventListener('touchstart', (e) => {
+        if (e.target.closest('.marker-popup')) return;
         if (e.touches.length === 2) {
           touchStartDistance = Math.hypot(
             e.touches[1].clientX - e.touches[0].clientX,
@@ -10466,6 +10611,7 @@ Voulez-vous continuer ?
       }, { passive: false });
 
       container.addEventListener('touchmove', (e) => {
+        if (e.target.closest('.marker-popup')) return;
         if (e.touches.length === 2) {
           e.preventDefault();
           const currentDistance = Math.hypot(
@@ -10482,9 +10628,12 @@ Voulez-vous continuer ?
 
           updateSvgMapTransform();
         } else if (isPanning && e.touches.length === 1) {
+          const x = e.touches[0].clientX - startX, y = e.touches[0].clientY - startY;
+          if (!svgMapDragged && Math.hypot(x - svgMapPanX, y - svgMapPanY) < 8) return; // doigt qui tremble : c'est un appui
           e.preventDefault();
-          svgMapPanX = e.touches[0].clientX - startX;
-          svgMapPanY = e.touches[0].clientY - startY;
+          svgMapDragged = true;
+          svgMapPanX = x;
+          svgMapPanY = y;
           updateSvgMapTransform();
         }
       }, { passive: false });
@@ -10495,6 +10644,7 @@ Voulez-vous continuer ?
     }
 
     function updateSvgMapTransform() {
+      svgMapAutoFit = false;
       const wrapper = document.getElementById('svgmap-wrapper');
       wrapper.style.transform = `translate(-50%, -50%) translate(${svgMapPanX}px, ${svgMapPanY}px) scale(${svgMapZoom})`;
       wrapper.style.setProperty('--label-scale', 1 / svgMapZoom);
@@ -10532,6 +10682,7 @@ Voulez-vous continuer ?
       svgMapPanX = 0;
       svgMapPanY = 0;
       updateSvgMapTransform();
+      svgMapAutoFit = true;
       if (labelsVisible) requestAnimationFrame(showAllMarkerLabels);
     }
 
@@ -10689,11 +10840,7 @@ Voulez-vous continuer ?
           .on('end', dragended))
         .on('click', (event, d) => {
           event.stopPropagation();
-          hideGraphTooltip();
-          showGraphPopup(d, event);
-          if (graphMode === 'focus') {
-            highlightConnections(d.id);
-          }
+          selectGraphNode(d);
         });
 
       // Cercle de fond (avec événements hover)
@@ -10725,7 +10872,7 @@ Voulez-vous continuer ?
           .attr('x2', d => d.target.x)
           .attr('y2', d => d.target.y);
         node.attr('transform', d => `translate(${d.x},${d.y})`);
-        if (graphAutoFit) fitGraph();
+        if (graphAutoFit && !graphPopupNoteId) fitGraph(); // ne pas bouger sous une fiche ouverte
       };
 
       // Simulation force-directed, centrée sur (0, 0) : c'est le zoom qui cadre le graphe
@@ -10759,7 +10906,10 @@ Voulez-vous continuer ?
       if (graphSimulation.alpha() > graphSimulation.alphaMin()) graphSimulation.restart();
 
       // Fermer la popup au clic sur le fond
-      svg.on('click', () => {
+      svg.on('click', (event) => {
+        // Au doigt, un appui à côté choisit la note la plus proche
+        const near = lastPointerType !== 'mouse' && nearestGraphNode(event.clientX, event.clientY);
+        if (near) return selectGraphNode(near);
         closeGraphPopup();
         if (graphMode === 'focus') {
           clearHighlight();
@@ -10806,6 +10956,7 @@ Voulez-vous continuer ?
 
       updateGraphFilters();
       if (graphPopupNoteId && !noteIds.has(graphPopupNoteId)) closeGraphPopup();
+      markSelectedGraphNode();
       if (graphMode === 'focus' && noteIds.has(graphSelectedNode)) highlightConnections(graphSelectedNode);
       else graphSelectedNode = null;
 
@@ -10839,6 +10990,7 @@ Voulez-vous continuer ?
         graphSvg.interrupt();
         graphSvg.call(graphZoom.transform, d3.zoomIdentity.translate(t.x + (width - old.width) / 2, t.y + (height - old.height) / 2).scale(t.k));
       }
+      if (graphPopupNoteId) placeGraphPopup();
     }
 
     const graphBox = d => { const r = graphNodeSize(d); return { left: d.x - r, right: d.x + r, top: d.y - r, bottom: d.y + r }; };
@@ -10972,7 +11124,32 @@ Voulez-vous continuer ?
       d.fy = null;
     }
 
-    function showGraphPopup(nodeData, event) {
+    function selectGraphNode(d) {
+      hideGraphTooltip();
+      showGraphPopup(d);
+      if (graphMode === 'focus') highlightConnections(d.id);
+    }
+
+    function nearestGraphNode(clientX, clientY) {
+      const box = document.getElementById('graph-container').getBoundingClientRect();
+      const [x, y] = d3.zoomTransform(graphSvg.node()).invert([clientX - box.left, clientY - box.top]);
+      return graphSimulation.find(x, y, TOUCH_RADIUS / d3.zoomTransform(graphSvg.node()).k);
+    }
+
+    function markSelectedGraphNode() {
+      d3.selectAll('.graph-node').classed('selected', d => d.id === graphPopupNoteId);
+    }
+
+    function placeGraphPopup() {
+      const target = [...document.querySelectorAll('.graph-node')].find(el => d3.select(el).datum().id === graphPopupNoteId);
+      if (!target) return;
+      const { dx, dy } = placePopup(document.getElementById('graph-popup'), document.getElementById('graph-container'), target.querySelector('circle'));
+      if (!dx && !dy) return;
+      const t = d3.zoomTransform(graphSvg.node());
+      graphSvg.interrupt().call(graphZoom.transform, d3.zoomIdentity.translate(t.x + dx, t.y + dy).scale(t.k));
+    }
+
+    function showGraphPopup(nodeData) {
       graphPopupNoteId = nodeData.id;
 
       const preview = renderPreviewWithMentions(nodeData.content, 150) || 'Pas de contenu';
@@ -10991,27 +11168,14 @@ Voulez-vous continuer ?
         questStatus.innerHTML = '';
       }
 
-      const popup = document.getElementById('graph-popup');
-      const container = document.getElementById('graph-container');
-      const rect = container.getBoundingClientRect();
-
-      let x = event.clientX - rect.left + 15;
-      let y = event.clientY - rect.top + 15;
-
-      // Éviter que le popup sorte de l'écran
-      if (x + 290 > rect.width) x = rect.width - 300;
-      if (y + 180 > rect.height) y = rect.height - 190;
-      if (x < 10) x = 10;
-      if (y < 10) y = 10;
-
-      popup.style.left = x + 'px';
-      popup.style.top = y + 'px';
-      popup.style.display = 'block';
+      placeGraphPopup();
+      markSelectedGraphNode();
     }
 
     function closeGraphPopup() {
       document.getElementById('graph-popup').style.display = 'none';
       graphPopupNoteId = null;
+      markSelectedGraphNode();
     }
 
     function showGraphTooltip(title, event) {
