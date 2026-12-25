@@ -2276,6 +2276,18 @@
     .sneak-option { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0; cursor: pointer; }
     .sneak-option input { margin-top: 0.3rem; }
     .sneak-option.blocked { opacity: 0.45; cursor: default; }
+    .companion { background: var(--bg-dark); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+    .companion > .sheet-card-head { margin-bottom: 0.75rem; }
+    .companion-hp { font-size: 1.4rem; }
+    .companion-hp-row { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+    .companion-hp-row:last-child { margin: 0.75rem 0 0; }
+    .companion-hp-row input { width: 80px; }
+    .companion-hp-row .btn { flex: 1; }
+    .companion-hp-row .btn:disabled, .companion .btn:disabled { opacity: 0.4; cursor: default; }
+    .companion-scores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.25rem; margin: 1rem 0; padding: 0.6rem 0; border: solid var(--border-color); border-width: 1px 0; }
+    .companion-status { font-size: 0.9rem; color: var(--accent-green-light); margin-top: 0.25rem; }
+    .companion-status.waiting { color: var(--accent-red-light); }
+    .global-companion { display: flex; justify-content: space-between; margin-top: 0.75rem; }
     .sheet-edit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 0.75rem; align-items: end; }
     .field-hint { font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.35rem; }
     .skills-edit-help { color: var(--text-secondary); margin-bottom: 0.75rem; line-height: 1.4; }
@@ -2773,6 +2785,7 @@
           <button class="character-tab" onclick="switchCharacterTab('skills')">Compétences</button>
           <button class="character-tab" onclick="switchCharacterTab('features')">Capacités</button>
           <button class="character-tab" onclick="switchCharacterTab('inventory')">Équipement</button>
+          <button class="character-tab" id="companions-tab" style="display: none;" onclick="switchCharacterTab('companions')">Compagnons</button>
         </div>
 
         <!-- Contenu Stats -->
@@ -2886,6 +2899,16 @@
             <button class="btn btn-sm btn-primary" onclick="showFeatureModal()">+ Ajouter une capacité</button>
           </div>
           <div id="features-list"><!-- Rempli par JS --></div>
+          <button class="add-weapon-btn" id="first-companion-btn" onclick="showCompanionModal()">🐾 Ajouter un compagnon</button>
+        </div>
+
+        <!-- Contenu Compagnons -->
+        <div id="char-tab-companions" class="character-content">
+          <div class="sheet-toolbar">
+            <div class="character-section-title">Compagnons</div>
+            <button class="btn btn-sm btn-primary" onclick="showCompanionModal()">+ Ajouter un compagnon</button>
+          </div>
+          <div id="companions-list"><!-- Rempli par JS --></div>
         </div>
 
         <!-- Contenu Équipement -->
@@ -3378,6 +3401,51 @@
       <div class="modal-footer">
         <button class="btn" onclick="closeSheetModal('sheet-edit-modal')">Annuler</button>
         <button class="btn btn-primary" onclick="saveSheetEdit()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal compagnon -->
+  <div class="modal-overlay" id="companion-modal">
+    <div class="modal" style="width: 520px; max-width: 95%;">
+      <div class="modal-header">
+        <h3 id="companion-modal-title">Ajouter un compagnon</h3>
+        <button class="btn btn-sm" onclick="closeSheetModal('companion-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="companion-body" style="max-height: 70vh; overflow-y: auto;"></div>
+      <div class="modal-footer">
+        <button class="btn" id="companion-delete-btn" style="color: var(--accent-red-light);" onclick="deleteCompanion()">🗑️ Supprimer</button>
+        <button class="btn" onclick="closeSheetModal('companion-modal')">Annuler</button>
+        <button class="btn btn-primary" onclick="saveCompanion()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pouvoir de compagnon -->
+  <div class="modal-overlay" id="companion-action-modal">
+    <div class="modal" style="width: 450px; max-width: 95%;">
+      <div class="modal-header">
+        <h3 id="companion-action-title">Ajouter une action</h3>
+        <button class="btn btn-sm" onclick="closeSheetModal('companion-action-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label for="companion-action-name">Nom *</label><input type="text" id="companion-action-name"></div>
+        <div class="form-group"><label for="companion-action-description">Description</label><textarea id="companion-action-description" style="width: 100%; height: 100px; resize: vertical;"></textarea></div>
+        <div class="levelup-grid">
+          <div class="form-group"><label for="companion-action-limit">Limite</label>
+            <select id="companion-action-limit" onchange="updateCompanionLimit()">
+              <option value="">Aucune</option>
+              <option value="tours">Recharge en tours</option>
+              <option value="court">Par repos court ou long</option>
+              <option value="long">Par repos long</option>
+            </select></div>
+          <div class="form-group" id="companion-action-value-group"><label for="companion-action-value" id="companion-action-value-label"></label><input type="number" id="companion-action-value" min="1" max="99"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="companion-action-delete-btn" style="color: var(--accent-red-light);" onclick="deleteCompanionAction()">🗑️ Supprimer</button>
+        <button class="btn" onclick="closeSheetModal('companion-action-modal')">Annuler</button>
+        <button class="btn btn-primary" onclick="saveCompanionAction()">Enregistrer</button>
       </div>
     </div>
   </div>
@@ -4106,6 +4174,7 @@
       renderLevelUpButtons();
       renderResources();
       renderSneakAttack();
+      renderCompanions();
     }
 
     function getAbilityMod(score) {
@@ -5477,7 +5546,7 @@
       });
       const hp = Math.min(c.hp_max, c.hp_current + healed);
       const gained = hp - c.hp_current;
-      if (!await saveCharacterFields({ hp_current: hp, hit_dice_used: (c.hit_dice_used || 0) + dice, feature_uses: uses })) return;
+      if (!await saveCharacterFields({ hp_current: hp, hit_dice_used: (c.hit_dice_used || 0) + dice, feature_uses: uses, ...(getCompanions().length ? { companions: restCompanions(false) } : {}) })) return;
       closeSheetModal('short-rest-modal');
       renderCharacterSheet();
       showToast(`Repos court terminé : +${gained} PV`, 'success');
@@ -5699,6 +5768,7 @@
               ${caster ? stat('DD sorts', 8 + getSpellcastingMod(c) + getProficiencyBonus(c.level)) : ''}
             </div>
             ${slots ? `<div class="global-slots">${slots}</div>` : ''}
+            ${parseJsonField(c.companions, []).map(k => `<div class="global-companion"><span>🐾 ${escapeHtml(k.name)}</span><strong>${k.hp_current}/${k.hp_max}</strong></div>`).join('')}
             ${c.concentration_spell ? `<div class="global-concentration">🎯 ${escapeHtml(c.concentration_spell)}</div>` : ''}
           </${open ? 'button' : 'div'}>`;
       }).join('');
@@ -5967,6 +6037,245 @@
       closeSheetModal('sheet-edit-modal');
     }
 
+    // ========== COMPAGNONS ==========
+    // { id, name, kind, hp_max, hp_current, armor_class, speed, size, scores: {strength…}, skills,
+    //   actions: [{ id, name, description, limit: '' | 'tours' | 'court' | 'long', value, spent }] }
+    // spent : utilisations dépensées, ou tours restants avant de pouvoir réutiliser une action « en tours »
+    let editingCompanion = -1;
+    let editingAction = -1;
+    let companionQueue = Promise.resolve(); // les clics rapides s'enregistrent l'un après l'autre
+
+    function getCompanions() { return parseJsonField(currentCharacter.companions, []); }
+
+    // edit reçoit une copie du compagnon et la modifie
+    function changeCompanion(index, edit) {
+      if (sheetReadOnly) return Promise.resolve(false);
+      const characterId = currentCharacter.id;
+      companionQueue = companionQueue.then(async () => {
+        if (currentCharacter?.id !== characterId) return false;
+        const list = structuredClone(getCompanions());
+        if (!list[index]) return false;
+        edit(list[index]);
+        if (!await saveCharacterFields({ companions: list })) return false;
+        renderCompanions();
+        return true;
+      }).catch(err => { console.error('Compagnon:', err); return false; });
+      return companionQueue;
+    }
+
+    function isActionReady(a) { return !a.limit || (a.limit === 'tours' ? !(a.spent > 0) : (a.spent || 0) < a.value); }
+
+    function renderCompanions() {
+      const list = getCompanions();
+      const tab = document.getElementById('companions-tab');
+      tab.style.display = list.length ? '' : 'none';
+      tab.textContent = list.length > 1 ? 'Compagnons' : 'Compagnon';
+      document.getElementById('first-companion-btn').style.display = list.length ? 'none' : '';
+      if (list.length === 0 && tab.classList.contains('active')) switchCharacterTab('features');
+
+      const short = { strength: 'FOR', dexterity: 'DEX', constitution: 'CON', intelligence: 'INT', wisdom: 'SAG', charisma: 'CHA' };
+      document.getElementById('companions-list').innerHTML = list.map((k, i) => {
+        const ratio = k.hp_max > 0 ? Math.max(0, Math.min(1, k.hp_current / k.hp_max)) : 0;
+        const state = ratio <= 0.25 ? 'critical' : ratio < 1 ? 'damaged' : '';
+        const actions = k.actions || [];
+        const stat = (label, value) => `<div class="global-stat"><span>${label}</span><strong>${escapeHtml(String(value))}</strong></div>`;
+        return `
+          <div class="companion">
+            <div class="sheet-card-head">
+              <div style="flex: 1; min-width: 0;">
+                <div class="global-card-name">${escapeHtml(k.name)}</div>
+                ${k.kind ? `<div class="sheet-card-tag" style="white-space: normal;">${escapeHtml(k.kind)}</div>` : ''}
+              </div>
+              <button class="btn btn-sm" aria-label="Modifier ${escapeAttr(k.name)}" onclick="showCompanionModal(${i})">✏️</button>
+            </div>
+            <div class="global-hp"><span>PV</span><strong class="hp-text companion-hp ${state}">${k.hp_current}/${k.hp_max}</strong></div>
+            <div class="global-hp-bar"><div class="${state}" style="width: ${Math.round(ratio * 100)}%;"></div></div>
+            <div class="companion-hp-row edit-btn">
+              <input type="number" id="companion-amount-${i}" min="1" inputmode="numeric" placeholder="PV" aria-label="Nombre de PV">
+              <button class="btn" onclick="changeCompanionHP(${i}, -1)">Dégâts</button>
+              <button class="btn" onclick="changeCompanionHP(${i}, 1)">Soins</button>
+            </div>
+            <div class="global-stats">
+              ${stat('CA', k.armor_class)}
+              ${stat('Init.', formatMod(getAbilityMod(k.scores.dexterity)))}
+              ${stat('Vitesse', String(k.speed).replace('.', ',') + ' m')}
+              ${stat('Taille', k.size)}
+            </div>
+            <div class="companion-scores">
+              ${Object.entries(short).map(([key, label]) => `<div class="global-stat"><span>${label}</span><strong>${formatMod(getAbilityMod(k.scores[key]))}</strong><span>${k.scores[key]}</span></div>`).join('')}
+            </div>
+            ${k.skills ? `<div class="sheet-card-desc" style="margin-bottom: 0.75rem;">${escapeHtml(k.skills)}</div>` : ''}
+            ${actions.map((a, j) => {
+              const ready = isActionReady(a);
+              const status = !a.limit ? '' : a.limit === 'tours'
+                ? (ready ? `Prête · recharge ${a.value} tours` : `Prête dans ${a.spent} tour${a.spent > 1 ? 's' : ''}`)
+                : `${Math.max(0, a.value - (a.spent || 0))}/${a.value} par repos ${a.limit === 'court' ? 'court ou long' : 'long'}`;
+              return `
+                <div class="sheet-card">
+                  <div class="sheet-card-head">
+                    <span class="sheet-card-title">${escapeHtml(a.name)}</span>
+                    ${a.limit ? `<button class="btn btn-sm" ${ready ? '' : 'disabled'} onclick="useCompanionAction(${i}, ${j})">Utiliser</button>` : ''}
+                    <button class="btn btn-sm" aria-label="Modifier ${escapeAttr(a.name)}" onclick="showCompanionActionModal(${i}, ${j})">✏️</button>
+                  </div>
+                  ${status ? `<div class="companion-status ${ready ? '' : 'waiting'}">${status}</div>` : ''}
+                  ${a.description ? `<div class="sheet-card-desc">${escapeHtml(a.description)}</div>` : ''}
+                </div>`;
+            }).join('')}
+            <div class="companion-hp-row edit-btn">
+              ${actions.some(a => a.limit === 'tours') ? `<button class="btn" ${actions.some(a => a.limit === 'tours' && a.spent > 0) ? '' : 'disabled'} onclick="nextCompanionTurn(${i})">Tour suivant</button>` : ''}
+              <button class="btn" onclick="showCompanionActionModal(${i})">+ Ajouter une action</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function changeCompanionHP(index, direction) {
+      const input = document.getElementById('companion-amount-' + index);
+      const amount = Number(input.value);
+      if (!Number.isInteger(amount) || amount < 1) return showToast('Indiquez un nombre de PV', 'error');
+      input.value = '';
+      await changeCompanion(index, k => { k.hp_current = Math.min(k.hp_max, Math.max(0, k.hp_current + direction * amount)); });
+    }
+
+    function useCompanionAction(index, action) {
+      return changeCompanion(index, k => {
+        const a = k.actions[action];
+        if (!a || !isActionReady(a)) return;
+        a.spent = a.limit === 'tours' ? a.value : (a.spent || 0) + 1;
+      });
+    }
+
+    function nextCompanionTurn(index) {
+      return changeCompanion(index, k => k.actions.forEach(a => { if (a.limit === 'tours') a.spent = Math.max(0, (a.spent || 0) - 1); }));
+    }
+
+    // Repos court : recharges en tours et capacités de repos court. Repos long : tout, et les PV.
+    function restCompanions(long) {
+      return structuredClone(getCompanions()).map(k => {
+        if (long) k.hp_current = k.hp_max;
+        (k.actions || []).forEach(a => { if (long || a.limit !== 'long') a.spent = 0; });
+        return k;
+      });
+    }
+
+    const COMPANION_NUMBERS = [
+      ...Object.entries(ABILITY_LABELS).map(([key, label]) => ({ key, label, min: 1, max: 30, score: true, initial: 10 })),
+      { key: 'hp_max', label: 'PV maximum', min: 1, max: 999, initial: '' },
+      { key: 'armor_class', label: "Classe d'armure", min: 1, max: 40, initial: '' },
+      { key: 'speed', label: 'Vitesse (m)', min: 0, max: 100, step: 0.5, initial: 9 }
+    ];
+
+    function showCompanionModal(index = -1) {
+      if (sheetReadOnly) return;
+      editingCompanion = index;
+      const k = getCompanions()[index] || { scores: {}, size: 'M' };
+      const number = f => `
+        <div class="form-group"><label for="companion-${f.key}">${f.label}</label>
+          <input type="number" id="companion-${f.key}" min="${f.min}" max="${f.max}" step="${f.step || 1}" value="${(f.score ? k.scores[f.key] : k[f.key]) ?? f.initial}"></div>`;
+      document.getElementById('companion-modal-title').textContent = index >= 0 ? 'Modifier le compagnon' : 'Ajouter un compagnon';
+      document.getElementById('companion-delete-btn').style.display = index >= 0 ? '' : 'none';
+      document.getElementById('companion-body').innerHTML = `
+        <div class="form-group"><label for="companion-name">Nom *</label><input type="text" id="companion-name" value="${escapeAttr(k.name || '')}"></div>
+        <div class="levelup-grid">
+          <div class="form-group"><label for="companion-kind">Type</label><input type="text" id="companion-kind" placeholder="Ex : Bête, golem" value="${escapeAttr(k.kind || '')}"></div>
+          <div class="form-group"><label for="companion-size">Taille</label>
+            <select id="companion-size">${Object.entries({ TP: 'Très petit', P: 'Petit', M: 'Moyen', G: 'Grand', TG: 'Très grand', Gig: 'Gigantesque' }).map(([v, l]) => `<option value="${v}" ${v === k.size ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        </div>
+        <div class="sheet-edit-grid">${COMPANION_NUMBERS.slice(6).map(number).join('')}</div>
+        <div class="sheet-edit-grid">${COMPANION_NUMBERS.slice(0, 6).map(number).join('')}</div>
+        <div class="form-group"><label for="companion-skills">Compétences et sauvegardes</label><textarea id="companion-skills" placeholder="Ex : Discrétion +4 · Perception +3" style="width: 100%; height: 60px; resize: vertical;">${escapeHtml(k.skills || '')}</textarea></div>`;
+      document.getElementById('companion-modal').classList.add('active');
+    }
+
+    async function saveCompanion() {
+      const fields = { scores: {} };
+      fields.name = document.getElementById('companion-name').value.trim();
+      if (!fields.name) return showToast('Le nom est requis', 'error');
+      for (const f of COMPANION_NUMBERS) {
+        const raw = document.getElementById('companion-' + f.key).value;
+        const value = Number(raw);
+        if (raw === '' || value < f.min || value > f.max || !(f.step ? value * 2 % 1 === 0 : Number.isInteger(value))) {
+          return showToast(`${f.label} : valeur entre ${f.min} et ${f.max}`, 'error');
+        }
+        (f.score ? fields.scores : fields)[f.key] = value;
+      }
+      fields.kind = document.getElementById('companion-kind').value.trim();
+      fields.size = document.getElementById('companion-size').value;
+      fields.skills = document.getElementById('companion-skills').value.trim();
+
+      if (editingCompanion >= 0) {
+        if (!await changeCompanion(editingCompanion, k => {
+          Object.assign(k, fields);
+          k.hp_current = Math.min(k.hp_current, k.hp_max);
+        })) return;
+      } else {
+        const added = { id: Date.now().toString(36), ...fields, hp_current: fields.hp_max, actions: [] };
+        if (!await saveCharacterFields({ companions: [...getCompanions(), added] })) return;
+        renderCompanions();
+        switchCharacterTab('companions');
+      }
+      closeSheetModal('companion-modal');
+      showToast(`${fields.name} enregistré`, 'success');
+    }
+
+    async function deleteCompanion() {
+      const list = getCompanions();
+      const index = editingCompanion;
+      if (!list[index] || !confirm(`Supprimer ${list[index].name} et toutes ses actions ?`)) return;
+      if (!await saveCharacterFields({ companions: list.filter((_, i) => i !== index) })) return;
+      closeSheetModal('companion-modal');
+      renderCompanions();
+    }
+
+    function showCompanionActionModal(index, action = -1) {
+      if (sheetReadOnly) return;
+      editingCompanion = index;
+      editingAction = action;
+      const a = getCompanions()[index]?.actions?.[action] || {};
+      document.getElementById('companion-action-title').textContent = action >= 0 ? "Modifier l'action" : 'Ajouter une action';
+      document.getElementById('companion-action-name').value = a.name || '';
+      document.getElementById('companion-action-description').value = a.description || '';
+      document.getElementById('companion-action-limit').value = a.limit || '';
+      document.getElementById('companion-action-value').value = a.value || 1;
+      document.getElementById('companion-action-delete-btn').style.display = action >= 0 ? '' : 'none';
+      updateCompanionLimit();
+      document.getElementById('companion-action-modal').classList.add('active');
+    }
+
+    function updateCompanionLimit() {
+      const limit = document.getElementById('companion-action-limit').value;
+      document.getElementById('companion-action-value-group').style.display = limit ? '' : 'none';
+      document.getElementById('companion-action-value-label').textContent = limit === 'tours' ? 'Nombre de tours' : 'Utilisations';
+    }
+
+    async function saveCompanionAction() {
+      const name = document.getElementById('companion-action-name').value.trim();
+      if (!name) return showToast('Le nom est requis', 'error');
+      const limit = document.getElementById('companion-action-limit').value;
+      const value = Number(document.getElementById('companion-action-value').value);
+      if (limit && !(Number.isInteger(value) && value >= 1 && value <= 99)) return showToast('Valeur entre 1 et 99', 'error');
+      const action = editingAction;
+      const ok = await changeCompanion(editingCompanion, k => {
+        const old = k.actions?.[action];
+        const next = {
+          id: old?.id || Date.now().toString(36), name, limit,
+          description: document.getElementById('companion-action-description').value.trim(),
+          value: limit ? value : 0,
+          spent: old && old.limit === limit ? Math.min(old.spent || 0, value) : 0
+        };
+        k.actions = k.actions || [];
+        if (old) k.actions[action] = next; else k.actions.push(next);
+      });
+      if (ok) closeSheetModal('companion-action-modal');
+    }
+
+    async function deleteCompanionAction() {
+      const action = editingAction;
+      const a = getCompanions()[editingCompanion]?.actions?.[action];
+      if (!a || !confirm(`Supprimer "${a.name}" ?`)) return;
+      if (await changeCompanion(editingCompanion, k => { k.actions.splice(action, 1); })) closeSheetModal('companion-action-modal');
+    }
+
     // ---------- Compétences : 0 = aucune, 1 = maîtrise, 2 = expertise ----------
     let skillDraft = null; // modifications en cours, null hors du mode édition
 
@@ -6080,7 +6389,7 @@
 
     async function confirmLongRest() {
       if (sheetReadOnly) return;
-      if (!confirm('Effectuer un repos long ?\n\nCela restaurera vos PV, emplacements de sorts, dés de vie et capacités limitées, et mettra fin à la concentration.')) return;
+      if (!confirm('Effectuer un repos long ?\n\nCela restaurera vos PV et ceux de vos compagnons, vos emplacements de sorts, dés de vie et capacités limitées, et mettra fin à la concentration.')) return;
       await performLongRest();
     }
 
@@ -6095,7 +6404,8 @@
         spell_slots_used: slots,
         hit_dice_used: 0,
         feature_uses: {},
-        concentration_spell: null
+        concentration_spell: null,
+        ...(getCompanions().length ? { companions: restCompanions(true) } : {})
       });
       if (!ok) return;
       renderCharacterSheet();
