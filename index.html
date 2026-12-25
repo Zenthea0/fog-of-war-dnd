@@ -2276,9 +2276,15 @@
     .sneak-option { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.5rem 0; cursor: pointer; }
     .sneak-option input { margin-top: 0.3rem; }
     .sneak-option.blocked { opacity: 0.45; cursor: default; }
+    .sheet-edit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 0.75rem; align-items: end; }
+    .field-hint { font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.35rem; }
+    .skills-edit-help { color: var(--text-secondary); margin-bottom: 0.75rem; line-height: 1.4; }
+    .skill-item.editable { width: 100%; font: inherit; text-align: left; color: inherit; background: var(--bg-medium); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.6rem 0.75rem; cursor: pointer; }
+    .skill-item.editable:hover, .skill-item.editable:focus-visible { border-color: var(--accent-gold); outline: none; }
+    .skill-level { margin-left: 0.6rem; font-size: 0.85rem; font-weight: 400; color: var(--text-secondary); }
     .read-only-banner { display: none; text-align: center; padding: 0.4rem; margin-bottom: 0.75rem; color: var(--text-secondary); border: 1px dashed var(--border-color); border-radius: 8px; }
     .sheet-read-only .read-only-banner { display: block; }
-    .sheet-read-only #character-sheet :is(.btn-primary, .add-weapon-btn, .rest-row, .levelup-row, .stepper button, .btn-end, .sheet-card-head .btn),
+    .sheet-read-only #character-sheet :is(.btn-primary, .add-weapon-btn, .rest-row, .levelup-row, .stepper button, .btn-end, .edit-btn, .sheet-card-head .btn),
     .sheet-read-only #spell-modal-footer { display: none !important; }
     .sheet-read-only #character-sheet :is(.spell-slot-dot, .spell-prepared-checkbox, .weapon-item, .hp-value, .sneak-option) { pointer-events: none; }
 
@@ -2771,7 +2777,10 @@
 
         <!-- Contenu Stats -->
         <div id="char-tab-stats" class="character-content active">
-          <div class="character-section-title">Caractéristiques</div>
+          <div class="sheet-toolbar">
+            <div class="character-section-title">Caractéristiques</div>
+            <button class="btn btn-sm edit-btn" onclick="showSheetEditModal()">✏️ Modifier la fiche</button>
+          </div>
           <div class="abilities-grid" id="abilities-grid">
             <!-- Rempli par JS -->
           </div>
@@ -2855,10 +2864,15 @@
 
         <!-- Contenu Compétences -->
         <div id="char-tab-skills" class="character-content">
-          <div class="character-section-title">Compétences</div>
+          <div class="sheet-toolbar">
+            <div class="character-section-title">Compétences</div>
+            <div id="skills-actions" style="display: flex; gap: 0.5rem;"><!-- Rempli par JS --></div>
+          </div>
+          <div id="skills-edit-help" class="skills-edit-help" style="display: none;"></div>
           <div class="skills-list" id="skills-list">
             <!-- Rempli par JS -->
           </div>
+          <div id="skills-actions-bottom" style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.75rem;"></div>
           <div class="skills-legend">
             <span style="color: var(--accent-gold);">●</span> Maîtrise &nbsp;
             <span style="color: var(--accent-gold-light);">★</span> Expertise (×2)
@@ -3349,6 +3363,21 @@
       <div class="modal-footer">
         <button class="btn" onclick="closeAddSpellModal()">Annuler</button>
         <button class="btn btn-primary" onclick="saveNewSpell()">Ajouter le sort</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal modification de la fiche -->
+  <div class="modal-overlay" id="sheet-edit-modal">
+    <div class="modal" style="width: 520px; max-width: 95%;">
+      <div class="modal-header">
+        <h3>Modifier la fiche</h3>
+        <button class="btn btn-sm" onclick="closeSheetModal('sheet-edit-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="sheet-edit-body" style="max-height: 70vh; overflow-y: auto;"></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeSheetModal('sheet-edit-modal')">Annuler</button>
+        <button class="btn btn-primary" onclick="saveSheetEdit()">Enregistrer</button>
       </div>
     </div>
   </div>
@@ -3987,6 +4016,7 @@
       currentCharacter = character;
       sneakChoices = [];
       sneakUsed = false;
+      skillDraft = null;
       characterSpellSlots = {}; // Reset pour le nouveau personnage
       document.getElementById('inventory-search').value = '';
       document.getElementById('no-character-message').style.display = 'none';
@@ -4280,15 +4310,16 @@
         { name: 'Tromperie', ability: 'charisma' }
       ];
 
-      const proficiencies = parseJsonField(c.skill_proficiencies, []);
-      const expertises = parseJsonField(c.skill_expertises, []);
+      const editing = skillDraft !== null;
+      const levels = skillDraft || readSkillLevels(c);
+      renderSkillActions(levels);
 
       const list = document.getElementById('skills-list');
       list.innerHTML = skillsData.map(skill => {
         const abilityScore = c[skill.ability] || 10;
         const mod = getAbilityMod(abilityScore);
-        const isProficient = proficiencies.includes(skill.name);
-        const isExpertise = expertises.includes(skill.name);
+        const isExpertise = levels[skill.name] === 2;
+        const isProficient = levels[skill.name] >= 1;
 
         let bonus = mod;
         if (isExpertise) {
@@ -4301,10 +4332,10 @@
         const prefix = isExpertise ? '★ ' : (isProficient ? '● ' : '');
 
         return `
-          <div class="skill-item">
-            <span class="skill-name ${nameClass}">${prefix}${skill.name}</span>
+          <${editing ? 'button' : 'div'} class="skill-item ${editing ? 'editable' : ''}" ${editing ? `onclick="cycleSkill('${skill.name}')"` : ''}>
+            <span class="skill-name ${nameClass}">${prefix}${skill.name}${editing ? `<span class="skill-level">${['Aucune', 'Maîtrise', 'Expertise'][levels[skill.name] || 0]}</span>` : ''}</span>
             <span class="skill-bonus ${nameClass}">${formatMod(bonus)}</span>
-          </div>
+          </${editing ? 'button' : 'div'}>
         `;
       }).join('');
     }
@@ -5544,7 +5575,10 @@
     // Seul point d'écriture de la fiche : refuse tout en lecture seule
     async function updateCharacterRow(fields) {
       if (sheetReadOnly) return { error: { message: 'Fiche en lecture seule' } };
-      return db.from('characters').update(fields).eq('id', currentCharacter.id);
+      const { data, error } = await db.from('characters').update(fields).eq('id', currentCharacter.id).select('id');
+      if (error) return { error };
+      // Un refus des règles d'accès ne renvoie pas d'erreur, seulement zéro ligne modifiée
+      return { error: data?.length ? null : { message: 'Aucune fiche modifiée' } };
     }
 
     function escapeAttr(text) { return escapeHtml(text).replace(/"/g, '&quot;'); }
@@ -5781,6 +5815,144 @@
       sneakUsed = !sneakUsed;
       if (!sneakUsed) sneakChoices = [];
       renderSneakAttack();
+    }
+
+    // ========== MODIFICATION DE LA FICHE ==========
+    // Sous-classes proposées ; celles présentes dans SUBCLASS_FEATURES ont leurs capacités pré-remplies
+    const SUBCLASS_SUGGESTIONS = {
+      mage: ['Abjuration', 'Divination', 'Évocation', 'Illusion'],
+      roublard: ['Âme acérée', 'Arnaqueur arcanique', 'Assassin', 'Voleur'],
+      clerc: ['Guerre', 'Lumière', 'Ruse', 'Vie'],
+      paladin: ['Anciens', 'Dévotion', 'Gloire', 'Vengeance']
+    };
+    const SHEET_NUMBERS = [
+      ...Object.entries(ABILITY_LABELS).map(([key, label]) => ({ key, label, min: 1, max: 30 })),
+      { key: 'hp_max', label: 'PV maximum', min: 1, max: 999 },
+      { key: 'armor_class', label: "Classe d'armure", min: 1, max: 40 },
+      { key: 'speed', label: 'Vitesse (m)', min: 0, max: 100, step: 0.5 }
+    ];
+
+    function showSheetEditModal() {
+      if (sheetReadOnly) return;
+      const c = currentCharacter;
+      const field = f => `
+        <div class="form-group">
+          <label for="edit-${f.key}">${f.label}</label>
+          <input type="number" id="edit-${f.key}" min="${f.min}" max="${f.max}" step="${f.step || 1}" value="${c[f.key] ?? ''}">
+        </div>`;
+      const sizes = { TP: 'Très petit', P: 'Petit', M: 'Moyen', G: 'Grand', TG: 'Très grand', Gig: 'Gigantesque' };
+      document.getElementById('sheet-edit-body').innerHTML = `
+        <div class="form-group">
+          <label for="edit-subclass">Sous-classe, serment ou domaine</label>
+          <input type="text" id="edit-subclass" list="edit-subclass-list" value="${escapeAttr(c.subclass || '')}" oninput="updateSubclassHint()">
+          <datalist id="edit-subclass-list">${(SUBCLASS_SUGGESTIONS[getClassKey(c.class_name)] || []).map(n => `<option value="${n}">`).join('')}</datalist>
+          <div class="field-hint" id="edit-subclass-hint"></div>
+        </div>
+        <div class="sheet-edit-grid">${SHEET_NUMBERS.slice(0, 6).map(field).join('')}</div>
+        <div class="field-hint" style="margin: -0.5rem 0 1rem;">Changer la Constitution ne recalcule pas les PV maximum.</div>
+        <div class="sheet-edit-grid">${SHEET_NUMBERS.slice(6).map(field).join('')}</div>
+        <div class="levelup-grid">
+          <div class="form-group"><label for="edit-size">Catégorie de taille</label>
+            <select id="edit-size">${Object.entries(sizes).map(([k, l]) => `<option value="${k}" ${k === (c.size || 'M') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="form-group"><label for="edit-height">Taille</label>
+            <input type="text" id="edit-height" placeholder="Ex : 1,78 m" value="${escapeAttr(c.height || '')}"></div>
+        </div>`;
+      updateSubclassHint();
+      document.getElementById('sheet-edit-modal').classList.add('active');
+    }
+
+    function updateSubclassHint() {
+      const value = document.getElementById('edit-subclass').value.trim().toLowerCase();
+      const known = (SUBCLASS_FEATURES[getClassKey(currentCharacter.class_name)] || []).some(([word]) => value.includes(word));
+      document.getElementById('edit-subclass-hint').textContent = !value ? ''
+        : known ? "Ses capacités s'ajouteront automatiquement dans l'onglet Capacités."
+        : "Ses capacités ne sont pas pré-remplies : ajoutez-les dans l'onglet Capacités.";
+    }
+
+    async function saveSheetEdit() {
+      const c = currentCharacter;
+      const fields = {};
+      for (const f of SHEET_NUMBERS) {
+        const value = Number(document.getElementById('edit-' + f.key).value.replace(',', '.'));
+        const valid = document.getElementById('edit-' + f.key).value !== '' && value >= f.min && value <= f.max
+          && (f.step ? value * 2 % 1 === 0 : Number.isInteger(value));
+        if (!valid) return showToast(`${f.label} : valeur entre ${f.min} et ${f.max}`, 'error');
+        if (value !== Number(c[f.key])) fields[f.key] = value;
+      }
+      const texts = {
+        subclass: document.getElementById('edit-subclass').value.trim() || null,
+        size: document.getElementById('edit-size').value,
+        height: document.getElementById('edit-height').value.trim() || null
+      };
+      Object.entries(texts).forEach(([k, v]) => { if (v !== (c[k] || null)) fields[k] = v; });
+      if (fields.hp_max && c.hp_current > fields.hp_max) fields.hp_current = fields.hp_max;
+
+      if (Object.keys(fields).length > 0) {
+        if (!await saveCharacterFields(fields)) return;
+        renderCharacterSheet();
+        showToast('Fiche modifiée', 'success');
+      }
+      closeSheetModal('sheet-edit-modal');
+    }
+
+    // ---------- Compétences : 0 = aucune, 1 = maîtrise, 2 = expertise ----------
+    let skillDraft = null; // modifications en cours, null hors du mode édition
+
+    function readSkillLevels(c) {
+      const levels = {};
+      parseJsonField(c.skill_proficiencies, []).forEach(n => { levels[n] = 1; });
+      parseJsonField(c.skill_expertises, []).forEach(n => { levels[n] = 2; });
+      return levels;
+    }
+
+    function renderSkillActions(levels) {
+      const actions = document.getElementById('skills-actions');
+      const help = document.getElementById('skills-edit-help');
+      help.style.display = skillDraft ? '' : 'none';
+      const bottom = document.getElementById('skills-actions-bottom');
+      if (!skillDraft) {
+        bottom.innerHTML = '';
+        actions.innerHTML = '<button class="btn btn-sm edit-btn" onclick="editSkills()">✏️ Modifier</button>';
+        return;
+      }
+      actions.innerHTML = bottom.innerHTML = `
+        <button class="btn btn-sm" onclick="cancelSkills()">Annuler</button>
+        <button class="btn btn-sm btn-primary" onclick="saveSkills()">Enregistrer</button>`;
+      const c = currentCharacter;
+      const key = getClassKey(c.class_name);
+      const expected = key === 'roublard' ? (c.level >= 6 ? 4 : 2) : key === 'mage' && c.level >= 2 ? 1 : 0;
+      const count = n => Object.values(levels).filter(v => v === n).length;
+      help.textContent = `Touchez une compétence pour changer son niveau. Maîtrises : ${count(1) + count(2)} · Expertises : ${count(2)}`
+        + (expected ? ` (la classe en donne ${expected})` : '');
+    }
+
+    function editSkills() {
+      if (sheetReadOnly) return;
+      skillDraft = readSkillLevels(currentCharacter);
+      renderSkills();
+    }
+
+    function cancelSkills() {
+      skillDraft = null;
+      renderSkills();
+    }
+
+    function cycleSkill(name) {
+      if (!skillDraft) return;
+      skillDraft[name] = ((skillDraft[name] || 0) + 1) % 3;
+      renderSkills();
+    }
+
+    async function saveSkills() {
+      const names = Object.keys(skillDraft);
+      const ok = await saveCharacterFields({
+        skill_proficiencies: names.filter(n => skillDraft[n] >= 1).sort((a, b) => a.localeCompare(b, 'fr')),
+        skill_expertises: names.filter(n => skillDraft[n] === 2).sort((a, b) => a.localeCompare(b, 'fr'))
+      });
+      if (!ok) return;
+      skillDraft = null;
+      renderSkills();
+      showToast('Compétences enregistrées', 'success');
     }
 
     function switchCharacterTab(tabName) {
