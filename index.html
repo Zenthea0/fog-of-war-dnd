@@ -3702,31 +3702,28 @@
     }
 
     // ========== REALTIME SYNC ==========
+    // Un événement ne sert que de signal : les données sont relues en base, avec les droits de la personne.
+    // (une suppression n'est transmise qu'avec l'identifiant de la ligne)
     let realtimeChannel = null;
+    let liveConnectedOnce = false;
+    let livePending = new Set();
+    let liveTimer = null;
+    const ownNoteIds = new Set(); // notes créées depuis cet appareil : pas d'annonce
 
     function setupRealtimeSubscriptions() {
-      // Nettoyer les anciennes subscriptions
-      if (realtimeChannel) {
-        db.removeChannel(realtimeChannel);
-      }
-
+      if (realtimeChannel) db.removeChannel(realtimeChannel);
+      const listen = (table, handler) => ['postgres_changes', { event: '*', schema: 'public', table }, handler];
       realtimeChannel = db.channel('app-changes')
-        // Notes
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, handleNotesChange)
-        // Liens entre notes
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'note_links' }, handleNoteLinksChange)
-        // Catégories
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'note_categories' }, handleCategoriesChange)
-        // Marqueurs carte
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'markers' }, handleMarkersChange)
-        // Images/Brouillard
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'images' }, handleImagesChange)
-        // Journal
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'journal_entries' }, handleJournalChange)
+        .on(...listen('notes', handleNotesChange))
+        .on(...listen('note_links', () => scheduleLiveRefresh('links')))
+        .on(...listen('note_categories', () => scheduleLiveRefresh('categories')))
+        .on(...listen('markers', () => scheduleLiveRefresh('markers')))
+        .on(...listen('journal_entries', () => scheduleLiveRefresh('journal')))
         .subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            console.log('✓ Synchronisation temps réel activée');
-          }
+          if (status !== 'SUBSCRIBED') return;
+          // Reconnexion : rattraper ce qui a pu être manqué
+          if (liveConnectedOnce) scheduleLiveRefresh('notes', 'links', 'categories', 'markers', 'journal');
+          liveConnectedOnce = true;
         });
     }
 
@@ -3738,83 +3735,108 @@
       if (realtimeChannel) {
         db.removeChannel(realtimeChannel);
         realtimeChannel = null;
-        console.log('Synchronisation temps réel désactivée');
       }
     }
 
-    // Handlers pour chaque table
-    async function handleNotesChange(payload) {
-      console.log('Notes changées:', payload.eventType);
-      const { eventType, new: newRecord, old: oldRecord } = payload;
+    // Retour sur l'app (téléphone déverrouillé, onglet réaffiché)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !realtimeChannel) return;
+      scheduleLiveRefresh('notes', 'links', 'categories', 'markers', 'journal');
+      if (currentPage === 'characters' && charactersChannel) loadCharactersGlobal();
+    });
 
-      if (eventType === 'INSERT') {
-        notes.push(newRecord);
-        showToast(`Nouvelle note : ${newRecord.title}`, 'info');
-      } else if (eventType === 'UPDATE') {
-        const index = notes.findIndex(n => n.id === newRecord.id);
-        if (index !== -1) notes[index] = newRecord;
-      } else if (eventType === 'DELETE') {
-        notes = notes.filter(n => n.id !== oldRecord.id);
+    function handleNotesChange({ eventType, new: record }) {
+      if (eventType === 'INSERT' && record?.title && record.created_by !== currentUser.id) {
+        // Laisser le temps à notre propre enregistrement de se terminer
+        setTimeout(() => { if (!ownNoteIds.has(record.id)) showToast(`Nouvelle note : ${record.title}`, 'info'); }, 1000);
       }
+      scheduleLiveRefresh('notes');
+    }
 
-      // Rafraîchir l'affichage si on est sur la page des notes
-      if (currentPage === 'notes') {
-        renderNotesList();
-        updateNotesStats();
-      }
-      // Rafraîchir le graphe si visible
-      if (currentPage === 'graph') {
-        await loadGraphData();
+    function scheduleLiveRefresh(...kinds) {
+      kinds.forEach(k => livePending.add(k));
+      clearTimeout(liveTimer);
+      liveTimer = setTimeout(runLiveRefresh, 300);
+    }
+
+    async function runLiveRefresh() {
+      // Une action est en cours sur cet appareil : attendre qu'elle se termine
+      if (document.getElementById('loading-overlay').classList.contains('active')) return scheduleLiveRefresh();
+      const kinds = livePending;
+      livePending = new Set();
+      try {
+        const read = async query => {
+          const { data, error } = await query;
+          if (error) throw error;
+          return data || [];
+        };
+        if (kinds.has('categories')) noteCategories = await read(db.from('note_categories').select('*').order('name'));
+        if (kinds.has('markers')) markers = await read(db.from('markers').select('*'));
+        if (kinds.has('notes')) notes = await read(db.from('notes').select('*').order('updated_at', { ascending: false }));
+
+        const notesChanged = kinds.has('notes') || kinds.has('categories');
+        if (currentPage === 'notes') {
+          if (notesChanged) {
+            populateCreatorFilter();
+            renderNotesStats();
+            renderNotesGrid();
+          }
+          if (kinds.size > (kinds.has('journal') ? 1 : 0)) await refreshOpenNote();
+        } else if (currentPage === 'graph') {
+          if (notesChanged || kinds.has('links')) await initGraph(true);
+        } else if (currentPage === 'svgmap') {
+          if (popupNoteId && !notes.some(n => n.id === popupNoteId)) closeMarkerPopup();
+          if (labelsVisible) showAllMarkerLabels();
+        } else if (currentPage === 'journal') {
+          if (notesChanged || kinds.has('journal')) await loadJournalEntries();
+        }
+      } catch (err) {
+        console.error('Mise à jour en direct:', err);
       }
     }
 
-    async function handleNoteLinksChange(payload) {
-      console.log('Liens changés:', payload.eventType);
-      // Rafraîchir le graphe si visible
-      if (currentPage === 'graph') {
-        await loadGraphData();
+    // Met à jour la note affichée sans fermer ce que la personne a déplié
+    async function refreshOpenNote() {
+      const id = currentNoteId;
+      if (!id || document.getElementById('note-detail').style.display === 'none') return;
+      const note = notes.find(n => n.id === id);
+      if (!note) {
+        // En cours de modification : ne rien fermer, l'enregistrement expliquera la situation
+        if (document.getElementById('note-modal').classList.contains('active')) return;
+        closeConfirmDeleteModal();
+        closeNoteDetail();
+        showToast('Cette note vient d\'être supprimée', 'info');
+        return;
       }
-      // Rafraîchir le détail de note si ouvert
-      if (currentNoteId) {
-        await loadNoteLinks(currentNoteId);
-        await loadLinkedNotesAccordion(currentNoteId);
-      }
+      const expanded = linkedNotesExpanded;
+      const openItems = [...document.querySelectorAll('#linked-notes-content .accordion-item-preview.open')].map(el => el.id.replace('item-preview-', ''));
+      renderNoteDetail(note);
+      await loadNoteLinks(id);
+      await loadNoteMarker(id);
+      await loadLinkedNotesAccordion(id);
+      if (expanded) toggleLinkedNotesAccordion();
+      openItems.forEach(itemId => { if (document.getElementById('item-preview-' + itemId)) toggleLinkedNoteItem(itemId); });
     }
 
-    async function handleCategoriesChange(payload) {
-      console.log('Catégories changées:', payload.eventType);
-      // Recharger les catégories
-      const { data } = await db.from('note_categories').select('*').order('name');
-      noteCategories = data || [];
-      // Rafraîchir le filtre si sur la page notes
-      if (currentPage === 'notes') {
-        renderCategoryFilters();
-      }
-    }
+    // Enregistre seulement si la ligne n'a pas changé depuis son ouverture. Sinon, demande quoi faire.
+    async function saveIfUnchanged(table, id, openedVersion, fields, label) {
+      let version = openedVersion;
+      while (true) {
+        let query = db.from(table).update({ ...fields, updated_at: new Date().toISOString() }).eq('id', id);
+        query = version ? query.eq('updated_at', version) : query.is('updated_at', null);
+        const { data, error } = await query.select('id');
+        if (error) throw error;
+        if (data.length > 0) return true;
 
-    async function handleMarkersChange(payload) {
-      console.log('Marqueurs changés:', payload.eventType);
-      // Rafraîchir la carte du monde si visible
-      if (currentPage === 'svgmap') {
-        await loadSvgMapMarkers();
-      }
-    }
-
-    async function handleImagesChange(payload) {
-      console.log('Images changées:', payload.eventType);
-      // Rafraîchir la vue cartes si visible
-      if (currentPage === 'maps') {
-        await loadPlayerImages();
-      }
-    }
-
-    async function handleJournalChange(payload) {
-      console.log('Journal changé:', payload.eventType);
-      const { eventType, new: newRecord } = payload;
-
-      // Rafraîchir le journal si visible et si c'est le journal affiché
-      if (currentPage === 'journal' && currentJournalUserId === newRecord?.user_id) {
-        await loadJournalEntries();
+        const { data: current, error: readError } = await db.from(table).select('updated_at').eq('id', id);
+        if (readError) throw readError;
+        if (current.length === 0) {
+          alert(`${label} a été supprimée entre-temps. Votre texte n'est pas enregistré : copiez-le avant de fermer la fenêtre.`);
+          return false;
+        }
+        if (current[0].updated_at === version) throw new Error('Modification refusée');
+        if (!confirm(`${label} a été modifiée par quelqu'un d'autre pendant que vous écriviez.\n\nOK : remplacer par votre version.\nAnnuler : ne rien enregistrer et garder votre texte à l'écran.`)) return false;
+        version = current[0].updated_at;
       }
     }
 
@@ -6094,6 +6116,7 @@
     let journalUsers = [];
     let currentJournalUserId = null;
     let currentJournalEntryId = null;
+    let journalOpenedVersion = null; // date de l'entrée à l'ouverture de l'éditeur
 
     async function initJournal() {
       const userSelect = document.getElementById('journal-user-select');
@@ -6154,10 +6177,13 @@
       }
 
       try {
-        const { data: entries } = await db.from('journal_entries')
+        const requestedUserId = currentJournalUserId;
+        const { data: entries, error } = await db.from('journal_entries')
           .select('*')
-          .eq('user_id', currentJournalUserId)
+          .eq('user_id', requestedUserId)
           .order('entry_date', { ascending: sortOrder === 'asc' });
+        if (error) throw error;
+        if (requestedUserId !== currentJournalUserId) return; // un autre journal a été choisi entre-temps
 
         if (!entries || entries.length === 0) {
           const ownerName = journalUsers.find(u => u.id === currentJournalUserId)?.display_name || currentUser.display_name;
@@ -6237,6 +6263,7 @@
         if (!entry) return;
 
         currentJournalEntryId = entryId;
+        journalOpenedVersion = entry.updated_at;
         document.getElementById('journal-entry-modal-title').textContent = '✏️ Modifier l\'entrée';
         document.getElementById('journal-entry-date').value = entry.entry_date;
         document.getElementById('journal-entry-content').value = entry.content || '';
@@ -6267,10 +6294,7 @@
       try {
         if (currentJournalEntryId) {
           // Modification
-          const { error } = await db.from('journal_entries')
-            .update({ entry_date: entryDate, content, updated_at: new Date().toISOString() })
-            .eq('id', currentJournalEntryId);
-          if (error) throw error;
+          if (!await saveIfUnchanged('journal_entries', currentJournalEntryId, journalOpenedVersion, { entry_date: entryDate, content }, 'Cette entrée')) return;
           showToast('Entrée modifiée', 'success');
         } else {
           // Création - pour admin, créer au nom du joueur sélectionné
@@ -6861,6 +6885,7 @@ Voulez-vous continuer ?
     }
 
     // La base ne prévient plus les joueurs quand une carte leur est retirée : on vérifie régulièrement
+    let playerRealtimeReady = false;
     let publishedCheckTimer = null;
     function watchPublishedMaps() {
       clearInterval(publishedCheckTimer);
@@ -6880,6 +6905,8 @@ Voulez-vous continuer ?
 
     function setupPlayerRealtime() {
       watchPublishedMaps();
+      if (playerRealtimeReady) return; // déjà abonné lors d'une visite précédente
+      playerRealtimeReady = true;
       db.channel('player-images').on('postgres_changes', { event: '*', schema: 'public', table: 'images' }, () => loadPlayerData()).subscribe();
       db.channel('player-markers').on('postgres_changes', { event: '*', schema: 'public', table: 'markers' }, () => loadPlayerMarkers()).subscribe();
     }
@@ -7951,6 +7978,7 @@ Voulez-vous continuer ?
     let noteCategories = [];
     let noteUsers = [];
     let currentNoteId = null;
+    let noteOpenedVersion = null; // date de la note à l'ouverture de l'éditeur
     let activeFilterCategory = null;
     let activeFilterCreator = null;
 
@@ -8168,6 +8196,19 @@ Voulez-vous continuer ?
         return;
       }
 
+      renderNoteDetail(note);
+      await loadNoteLinks(noteId);
+      await loadNoteMarker(noteId);
+      await loadLinkedNotesAccordion(noteId);
+
+      document.getElementById('notes-dashboard').style.display = 'none';
+      document.getElementById('note-detail').style.display = 'flex';
+
+      // Masquer l'écran de chargement
+      document.getElementById('loading-overlay').classList.remove('active');
+    }
+
+    function renderNoteDetail(note) {
       const category = noteCategories.find(c => c.id === note.category_id);
       const categoryName = category?.name || 'Autre';
       const isQuest = categoryName.toLowerCase().includes('quête') || categoryName.toLowerCase().includes('quete');
@@ -8193,18 +8234,8 @@ Voulez-vous continuer ?
         questStatusContainer.innerHTML = '';
       }
 
-      await loadNoteLinks(noteId);
-      await loadNoteMarker(noteId);
-      await loadLinkedNotesAccordion(noteId);
-
       // Appliquer les permissions sur les boutons
       applyNoteDetailPermissions(note);
-
-      document.getElementById('notes-dashboard').style.display = 'none';
-      document.getElementById('note-detail').style.display = 'flex';
-
-      // Masquer l'écran de chargement
-      document.getElementById('loading-overlay').classList.remove('active');
     }
 
     function applyNoteDetailPermissions(note) {
@@ -8474,6 +8505,7 @@ Voulez-vous continuer ?
       const note = notes.find(n => n.id === currentNoteId);
       if (!note) return;
 
+      noteOpenedVersion = note.updated_at;
       document.getElementById('note-modal-title').textContent = '✏️ Modifier la Note';
       document.getElementById('note-title-input').value = note.title;
       document.getElementById('note-content-input').value = note.content || '';
@@ -8519,10 +8551,10 @@ Voulez-vous continuer ?
           }
 
           // Update
-          const { error } = await db.from('notes')
-            .update({ title, content, category_id: categoryId, updated_at: new Date().toISOString() })
-            .eq('id', currentNoteId);
-          if (error) throw error;
+          if (!await saveIfUnchanged('notes', currentNoteId, noteOpenedVersion, { title, content, category_id: categoryId }, 'Cette note')) {
+            hideLoading();
+            return;
+          }
           savedNoteId = currentNoteId;
 
           // Si le titre a changé, la base met à jour les mentions dans toutes les notes
@@ -8542,6 +8574,7 @@ Voulez-vous continuer ?
             .single();
           if (error) throw error;
           savedNoteId = data.id;
+          ownNoteIds.add(data.id);
           showToast('Note créée', 'success');
         }
 
@@ -9985,7 +10018,10 @@ Voulez-vous continuer ?
       return categoryColors[key] || '#777';
     }
 
-    async function initGraph() {
+    // live : mise à jour en direct, on garde la disposition, le zoom et les filtres
+    async function initGraph(live = false) {
+      const previous = new Map(live && graphSimulation ? graphSimulation.nodes().map(n => [n.id, n]) : []);
+      const previousZoom = live && graphSvg ? d3.zoomTransform(graphSvg.node()) : null;
       // S'assurer que les notes et liens sont chargés
       if (notes.length === 0) await loadNotes();
 
@@ -9997,7 +10033,8 @@ Voulez-vous continuer ?
       const { data: links } = await db.from('note_links').select('*');
       const noteLinks = links || [];
 
-      // Nettoyer le SVG existant
+      // Nettoyer le graphe existant
+      if (graphSimulation) graphSimulation.stop();
       const container = document.getElementById('graph-container');
       const svg = d3.select('#graph-svg');
       svg.selectAll('*').remove();
@@ -10019,7 +10056,8 @@ Voulez-vous continuer ?
           content: note.content,
           category: categoryName,
           is_completed: note.is_completed,
-          linkCount: linkCount
+          linkCount: linkCount,
+          ...(live ? { x: previous.get(note.id)?.x ?? width / 2, y: previous.get(note.id)?.y ?? height / 2 } : {})
         };
       });
 
@@ -10107,6 +10145,7 @@ Voulez-vous continuer ?
         .force('center', d3.forceCenter(width / 2, height / 2))
         .force('x', d3.forceX(width / 2).strength(0.05)) // Attraction douce vers le centre X
         .force('y', d3.forceY(height / 2).strength(0.05)) // Attraction douce vers le centre Y
+        .alpha(live ? 0.15 : 1) // en direct, un léger réajustement suffit
         .alphaDecay(0.01) // Simulation plus longue pour mieux converger
         .on('tick', () => {
           link
@@ -10156,18 +10195,23 @@ Voulez-vous continuer ?
       }
 
       // Utiliser pointermove qui fonctionne avec souris ET tablette
-      svgElement.addEventListener('pointermove', handleGraphHover);
+      svgElement.onpointermove = handleGraphHover; // remplace celui du graphe précédent
 
-      svgElement.addEventListener('pointerleave', (event) => {
+      svgElement.onpointerleave = (event) => {
         if (event.pointerType === 'touch') return;
         hoveredNode = null;
         hideGraphTooltip();
-      });
+      };
 
       // Générer la légende
       buildGraphLegend();
 
       graphSvg = svg;
+      if (previousZoom) svg.call(graphZoom.transform, previousZoom);
+      if (live) {
+        updateGraphFilters();
+        if (graphPopupNoteId && !notes.some(n => n.id === graphPopupNoteId)) closeGraphPopup();
+      }
     }
 
     function buildGraphLegend() {
