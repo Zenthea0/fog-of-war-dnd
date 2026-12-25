@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#2d2d38"/><stop offset="1" stop-color="#0e0e13"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3c754"/><stop offset="1" stop-color="#8b6914"/></linearGradient>
+    <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9ccd8"/><stop offset="1" stop-color="#6d7080"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g stroke="url(#gold)" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" fill="#1a1a22">
+    <path d="M256 92 390 169 390 323 256 400 122 323 122 169Z"/>
+    <path d="M256 158 332 290 180 290Z" fill="#33301f"/>
+    <path fill="none" d="M256 92V158M122 169 256 158 390 169M122 169 180 290M390 169 332 290M122 323 180 290M390 323 332 290M180 290 256 400 332 290"/>
+  </g>
+  <g fill="none" stroke="url(#fog)" stroke-width="24" stroke-linecap="round">
+    <path d="M96 336c44-26 74 20 122 0s70-28 112-4 60 8 86-4" opacity=".95"/>
+    <path d="M128 384c40-20 66 16 108 2s62-20 96-2 40 6 54 0" opacity=".7"/>
+  </g>
+</svg>
