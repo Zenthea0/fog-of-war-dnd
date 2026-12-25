@@ -2442,8 +2442,6 @@
       <div class="actions-bar" id="gm-actions">
         <div class="actions-bar-left">
           <button class="btn" onclick="exportBackup()">💾 Sauvegarder tout</button>
-          <input type="file" id="import-backup-input" accept=".json" onchange="importBackup(event)" class="hidden">
-          <button class="btn" onclick="document.getElementById('import-backup-input').click()">📂 Restaurer</button>
         </div>
         <div class="actions-bar-right">
           <button class="btn" onclick="showPreview()">👁️ Prévisualiser</button>
@@ -2930,6 +2928,11 @@
           <input type="file" id="import-full-backup-input" accept=".json" onchange="importFullBackup(event)" class="hidden">
           <button class="btn" onclick="document.getElementById('import-full-backup-input').click()">📤 Restaurer</button>
         </div>
+        <p class="admin-desc" style="margin-top: 1rem;">Remplacer toutes les cartes par celles d'une sauvegarde faite par le MJ.</p>
+        <div class="admin-actions">
+          <input type="file" id="import-backup-input" accept=".json" onchange="importBackup(event)" class="hidden">
+          <button class="btn" onclick="document.getElementById('import-backup-input').click()">🗺️ Restaurer les cartes</button>
+        </div>
       </div>
 
       <div class="admin-section">
@@ -2978,8 +2981,9 @@
           <input type="text" id="user-modal-displayname" placeholder="Nom affiché dans l'application" style="width: 100%;">
         </div>
         <div style="margin-bottom: 1rem;">
-          <label style="display: block; margin-bottom: 0.25rem; color: var(--text-secondary);">Mot de passe <span id="user-modal-password-hint">*</span></label>
-          <input type="text" id="user-modal-password" placeholder="Mot de passe" style="width: 100%;">
+          <label style="display: block; margin-bottom: 0.25rem; color: var(--text-secondary);">Mot de passe provisoire <span id="user-modal-password-hint">*</span></label>
+          <input type="text" id="user-modal-password" placeholder="Mot de passe" autocomplete="off" style="width: 100%;">
+          <div style="margin-top: 0.25rem; color: var(--text-secondary); font-size: 0.85rem;">8 caractères au moins. La personne devra le changer à sa prochaine connexion.</div>
         </div>
         <div style="margin-bottom: 1rem;">
           <label style="display: block; margin-bottom: 0.25rem; color: var(--text-secondary);">Rôle *</label>
@@ -3145,12 +3149,20 @@
     <div class="modal" style="width: 400px;">
       <div class="modal-header">
         <h3>⚙️ Paramètres</h3>
-        <button class="btn btn-sm" onclick="closeSettings()">✕</button>
+        <button class="btn btn-sm" id="settings-close" onclick="closeSettings()">✕</button>
       </div>
       <div class="modal-body">
+        <div id="settings-forced" style="display: none; margin-bottom: 1rem;">
+          <p>Votre mot de passe est provisoire. Choisissez le vôtre pour entrer.</p>
+          <button class="btn btn-sm" style="margin-top: 0.5rem;" onclick="logout()">Se déconnecter</button>
+        </div>
         <div class="form-group">
-          <label>Changer mon mot de passe</label>
-          <input type="password" id="new-password" placeholder="Nouveau mot de passe">
+          <label for="current-password">Mot de passe actuel</label>
+          <input type="password" id="current-password" autocomplete="current-password">
+        </div>
+        <div class="form-group">
+          <label for="new-password">Nouveau mot de passe (8 caractères au moins)</label>
+          <input type="password" id="new-password" autocomplete="new-password">
         </div>
         <div class="form-group">
           <label>Confirmer le mot de passe</label>
@@ -3533,6 +3545,7 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // ========== GLOBAL STATE ==========
+    let mustChangePassword = false; // mot de passe provisoire à remplacer
     let currentUser = null;  // { id, username, display_name, role }
     let currentPage = 'maps';  // maps, svgmap, notes
     let isLoggedIn = false;
@@ -3601,67 +3614,61 @@
     });
 
     // ========== SESSION MANAGEMENT ==========
-    const SESSION_KEY = 'fow_session';
+    const SESSION_KEY = 'fow_session'; // heure de connexion ; l'identité est gérée par Supabase
     const SESSION_DURATION = 24 * 60 * 60 * 1000; // 24 heures en millisecondes
 
-    function saveSession(userId) {
-      const session = {
-        userId: userId,
-        loginTime: Date.now()
-      };
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    // Adresse fictive exigée par Supabase. Doit rester identique à prive.email_technique() en base.
+    function technicalEmail(username) {
+      const name = username.trim().toLowerCase();
+      if (/^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/.test(name)) return name + '@fog.invalid';
+      const hex = [...new TextEncoder().encode(name)].map(b => b.toString(16).padStart(2, '0')).join('');
+      return 'x.' + hex + '@fog.invalid';
     }
 
-    function clearSession() {
+    // Charge le profil de la personne connectée. Retourne false si elle n'a pas de compte dans l'app.
+    async function loadProfile() {
+      const { data, error } = await db.rpc('mon_profil');
+      if (error) throw error;
+      const user = data?.[0];
+      if (!user) return false;
+      currentUser = {
+        id: user.id,
+        username: user.username,
+        display_name: user.display_name || user.username,
+        role: user.role,
+        character_name: user.character_name
+      };
+      mustChangePassword = user.doit_changer_mdp;
+      isLoggedIn = true;
+      return true;
+    }
+
+    function enterApp() {
+      updateNavMenu();
+      applyRoleToMaps();
+      document.getElementById('login-screen').style.display = 'none';
+      navigateTo('maps');
+      setupRealtimeSubscriptions();
+    }
+
+    async function clearSession() {
       localStorage.removeItem(SESSION_KEY);
+      await db.auth.signOut({ scope: 'local' });
     }
 
     async function checkSession() {
-      const sessionData = localStorage.getItem(SESSION_KEY);
-      if (!sessionData) return;
-
+      const { data: { session } } = await db.auth.getSession();
+      if (!session) { localStorage.removeItem(SESSION_KEY); return; }
       try {
-        const session = JSON.parse(sessionData);
-        const elapsed = Date.now() - session.loginTime;
-
-        // Vérifier si la session a expiré (24h)
-        if (elapsed > SESSION_DURATION) {
-          clearSession();
-          return;
-        }
-
-        // Récupérer l'utilisateur depuis la base
-        const { data: user, error } = await db.from('users')
-          .select('*')
-          .eq('id', session.userId)
-          .single();
-
-        if (error || !user) {
-          clearSession();
-          return;
-        }
-
-        // Restaurer la session
-        currentUser = {
-          id: user.id,
-          username: user.username,
-          display_name: user.display_name || user.username,
-          role: user.role,
-          character_name: user.character_name
-        };
-        isLoggedIn = true;
-
-        // Mettre à jour le menu et afficher l'app
-        updateNavMenu();
-        document.getElementById('login-screen').style.display = 'none';
-        navigateTo('maps');
-
-        console.log('Session restaurée pour', currentUser.display_name);
-        // Démarrer la synchronisation temps réel
-        setupRealtimeSubscriptions();
+        const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+        if (!saved.loginTime || Date.now() - saved.loginTime > SESSION_DURATION) { await clearSession(); return; }
+        if (!await loadProfile()) { await clearSession(); return; }
+        if (mustChangePassword) { showSettings(true); return; }
+        enterApp();
       } catch (err) {
+        // Coupure réseau : on garde la session pour le prochain essai
         console.error('Erreur restauration session:', err);
-        clearSession();
+        showToast('Connexion au serveur impossible, réessayez', 'error');
       }
     }
 
@@ -3790,61 +3797,31 @@
       if (!username || !password) { showToast('Veuillez remplir tous les champs', 'error'); return; }
       showLoading();
       try {
-        const { data, error } = await db.from('users').select('*').eq('username', username).single();
-
-        // Distinguer les types d'erreurs
+        const { error } = await db.auth.signInWithPassword({ email: technicalEmail(username), password });
         if (error) {
-          console.error('Erreur Supabase:', error);
-          if (error.code === 'PGRST116') {
-            // Pas de résultat trouvé
-            showToast('Identifiant inconnu', 'error');
-          } else {
-            // Autre erreur (connexion, CORS, etc.)
-            showToast('Erreur de connexion au serveur', 'error');
-          }
+          console.error('Erreur de connexion:', error);
+          const wrong = error.code === 'invalid_credentials' || error.status === 400;
+          showToast(wrong ? 'Identifiant ou mot de passe incorrect'
+            : error.status === 429 ? 'Trop d\'essais, patientez quelques minutes' : 'Erreur de connexion au serveur', 'error');
           hideLoading();
           return;
         }
-        if (!data) {
-          showToast('Identifiant inconnu', 'error');
+        if (!await loadProfile()) {
+          await clearSession();
+          showToast('Ce compte n\'a pas accès à l\'application', 'error');
           hideLoading();
           return;
         }
-        if (data.password_hash !== password) {
-          showToast('Mot de passe incorrect', 'error');
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ loginTime: Date.now() }));
+        // Historique de connexion (non bloquant)
+        db.rpc('enregistrer_connexion').then(({ error }) => { if (error) console.error('Historique:', error); });
+        if (mustChangePassword) {
+          document.getElementById('current-password').value = password;
+          showSettings(true);
           hideLoading();
           return;
         }
-        // Connexion réussie
-        currentUser = {
-          id: data.id,
-          username: data.username,
-          display_name: data.display_name || data.username,
-          role: data.role,
-          character_name: data.character_name
-        };
-        isLoggedIn = true;
-        // Sauvegarder la session (24h)
-        saveSession(data.id);
-        // Mettre à jour last_login (non-bloquant)
-        db.from('users').update({ last_login: new Date().toISOString() }).eq('id', currentUser.id).then(() => {});
-        // Journal de connexion (non-bloquant, ne doit pas bloquer la connexion)
-        db.from('connection_logs').insert({
-          user_id: currentUser.id,
-          username: currentUser.username,
-          display_name: currentUser.display_name
-        }).then(() => {}).catch(() => {});
-        // Mettre à jour le menu
-        updateNavMenu();
-        // Rediriger selon le rôle
-        if (currentUser.role === 'mj') {
-          navigateTo('maps');
-        } else {
-          navigateTo('maps'); // Les joueurs voient aussi les cartes par défaut
-        }
-        document.getElementById('login-screen').style.display = 'none';
-        // Démarrer la synchronisation temps réel
-        setupRealtimeSubscriptions();
+        enterApp();
         showToast(`Bienvenue, ${currentUser.display_name} !`, 'success');
       } catch (err) {
         console.error(err);
@@ -6103,8 +6080,8 @@
       }
     }
 
-    function logout() {
-      clearSession(); // Supprimer la session du localStorage
+    async function logout() {
+      await clearSession();
       cleanupRealtimeSubscriptions(); // Arrêter la synchronisation temps réel
       // Recharger la page pour réinitialiser complètement l'état
       window.location.reload();
@@ -6530,24 +6507,13 @@ Voulez-vous continuer ?
           return;
         }
 
-        // Vérifier que l'identifiant n'existe pas déjà
-        const { data: existing } = await db.from('users').select('id').eq('username', username).single();
-        if (existing) {
-          showToast('Cet identifiant existe déjà', 'error');
-          return;
-        }
-
-        const { error } = await db.from('users').insert({
-          username,
-          display_name: displayName || username,
-          password_hash: password,
-          role,
-          character_name: characterName || null
+        const { error } = await db.rpc('admin_creer_compte', {
+          p_username: username, p_mdp: password, p_display_name: displayName || null,
+          p_role: role, p_character_name: characterName || null
         });
-
         if (error) {
           console.error(error);
-          showToast('Erreur lors de la création', 'error');
+          showToast(error.message || 'Erreur lors de la création', 'error');
           return;
         }
 
@@ -6570,17 +6536,22 @@ Voulez-vous continuer ?
           character_name: characterName || null
         };
 
-        // Ne mettre à jour le mot de passe que s'il est renseigné
-        if (password) {
-          updateData.password_hash = password;
-        }
-
         const { error } = await db.from('users').update(updateData).eq('id', userId);
 
         if (error) {
           console.error(error);
           showToast('Erreur lors de la modification', 'error');
           return;
+        }
+
+        // Mot de passe provisoire, seulement s'il est renseigné
+        if (password) {
+          const { error: mdpError } = await db.rpc('admin_changer_mot_de_passe', { p_user_id: userId, p_mdp: password });
+          if (mdpError) {
+            console.error(mdpError);
+            showToast(mdpError.message || 'Mot de passe non modifié', 'error');
+            return;
+          }
         }
 
         showToast('Utilisateur modifié', 'success');
@@ -6667,7 +6638,26 @@ Voulez-vous continuer ?
       hideLoading();
     }
 
+    // La base ne prévient plus les joueurs quand une carte leur est retirée : on vérifie régulièrement
+    let publishedCheckTimer = null;
+    function watchPublishedMaps() {
+      clearInterval(publishedCheckTimer);
+      publishedCheckTimer = setInterval(async () => {
+        if (currentPage !== 'maps' || document.hidden) return;
+        const { data, error } = await db.from('images').select('id').eq('is_published', true);
+        if (error || !data) return;
+        const now = data.map(i => i.id).sort().join();
+        if (now === images.map(i => i.id).sort().join()) return;
+        if (data.length === 0) {
+          document.getElementById('player-canvas-wrapper').style.display = 'none';
+          document.getElementById('player-empty-state').style.display = '';
+        }
+        loadPlayerData();
+      }, 30000);
+    }
+
     function setupPlayerRealtime() {
+      watchPublishedMaps();
       db.channel('player-images').on('postgres_changes', { event: '*', schema: 'public', table: 'images' }, () => loadPlayerData()).subscribe();
       db.channel('player-markers').on('postgres_changes', { event: '*', schema: 'public', table: 'markers' }, () => loadPlayerMarkers()).subscribe();
     }
@@ -7291,29 +7281,43 @@ Voulez-vous continuer ?
     }
 
     // ========== SETTINGS ==========
-    function showSettings() { document.getElementById('settings-modal').classList.add('active'); }
+    // forced : premier accès avec un mot de passe provisoire, la fenêtre ne peut pas être ignorée
+    function showSettings(forced = false) {
+      document.getElementById('settings-close').style.display = forced ? 'none' : '';
+      document.getElementById('settings-forced').style.display = forced ? '' : 'none';
+      document.getElementById('settings-modal').classList.add('active');
+    }
     function closeSettings() {
       document.getElementById('settings-modal').classList.remove('active');
-      document.getElementById('new-password').value = '';
-      document.getElementById('confirm-password').value = '';
+      ['current-password', 'new-password', 'confirm-password'].forEach(id => { document.getElementById(id).value = ''; });
     }
 
     async function changePassword() {
       if (!currentUser) { showToast('Vous devez être connecté', 'error'); return; }
+      const oldPass = document.getElementById('current-password').value;
       const newPass = document.getElementById('new-password').value;
       const confirmPass = document.getElementById('confirm-password').value;
-      if (!newPass || newPass.length < 4) { showToast('Mot de passe trop court (min 4 caractères)', 'error'); return; }
+      if (!oldPass) { showToast('Indiquez votre mot de passe actuel', 'error'); return; }
+      if (newPass.length < 8) { showToast('Mot de passe trop court (8 caractères au moins)', 'error'); return; }
       if (newPass !== confirmPass) { showToast('Les mots de passe ne correspondent pas', 'error'); return; }
       showLoading();
       try {
-        await db.from('users').update({ password_hash: newPass }).eq('id', currentUser.id);
+        const { error } = await db.rpc('changer_mon_mot_de_passe', { ancien: oldPass, nouveau: newPass });
+        if (error) { showToast(error.message || 'Erreur lors du changement', 'error'); return; }
         closeSettings();
         showToast('Mot de passe modifié', 'success');
+        if (mustChangePassword) { mustChangePassword = false; enterApp(); }
       } catch (err) {
         console.error(err);
         showToast('Erreur lors du changement', 'error');
+      } finally {
+        hideLoading();
       }
-      hideLoading();
+    }
+
+    // Boutons des cartes réservés à l'administrateur
+    function applyRoleToMaps() {
+      document.getElementById('marker-mode-btn').style.display = currentUser.role === 'admin' ? '' : 'none';
     }
 
     // ========== BACKUP / RESTORE ==========
@@ -7335,7 +7339,8 @@ Voulez-vous continuer ?
             });
             return { ...img, image_base64: base64 };
           })),
-          markers: markers
+          // Marqueurs posés sur ces cartes ; ceux de la carte du monde viennent du fichier SVG
+          markers: ((await db.from('markers').select('*')).data || []).filter(m => m.image_id)
         };
         const json = JSON.stringify(backup, null, 2);
         const blob = new Blob([json], { type: 'application/json' });
@@ -7356,7 +7361,7 @@ Voulez-vous continuer ?
     async function importBackup(event) {
       const file = event.target.files[0];
       if (!file) return;
-      if (!confirm('Cela remplacera toutes vos données actuelles. Continuer ?')) { event.target.value = ''; return; }
+      if (!confirm('Cela remplacera toutes les cartes actuelles et leur brouillard. Continuer ?')) { event.target.value = ''; return; }
       showLoading();
       try {
         const text = await file.text();
@@ -7364,11 +7369,13 @@ Voulez-vous continuer ?
         if (!backup.version || !backup.images) throw new Error('Fichier invalide');
 
         // Clear existing data
-        await db.from('markers').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+        await db.from('markers').delete().not('image_id', 'is', null);
         await db.from('images').delete().neq('id', '00000000-0000-0000-0000-000000000000');
         await db.from('folders').delete().neq('id', '00000000-0000-0000-0000-000000000000');
         const { data: files } = await db.storage.from('maps').list();
-        if (files && files.length > 0) await db.storage.from('maps').remove(files.map(f => f.name));
+        // Garder la carte du monde, qui n'est pas dans cette sauvegarde
+        const mapFiles = (files || []).map(f => f.name).filter(n => n !== 'world-map.svg');
+        if (mapFiles.length > 0) await db.storage.from('maps').remove(mapFiles);
 
         // Restore folders
         if (backup.folders && backup.folders.length > 0) await db.from('folders').insert(backup.folders);
@@ -7393,9 +7400,9 @@ Voulez-vous continuer ?
         }
 
         // Restore markers
-        if (backup.markers && backup.markers.length > 0) await db.from('markers').insert(backup.markers);
+        const mapMarkers = (backup.markers || []).filter(m => m.image_id);
+        if (mapMarkers.length > 0) await db.from('markers').insert(mapMarkers);
 
-        await loadGMData();
         showToast('Sauvegarde restaurée', 'success');
       } catch (err) {
         console.error(err);
@@ -7586,6 +7593,7 @@ Voulez-vous continuer ?
     }
 
     async function addMarker(xPercent, yPercent) {
+      if (currentUser?.role !== 'admin') return;
       try {
         const { data, error } = await db.from('markers').insert({
           image_id: playerSelectedImageId, number: nextMarkerNumber, x_percent: xPercent, y_percent: yPercent
@@ -7603,12 +7611,14 @@ Voulez-vous continuer ?
     function renderMarkers() {
       const container = document.getElementById('markers-container');
       const imageMarkers = markers.filter(m => m.image_id === playerSelectedImageId);
+      const isAdmin = currentUser?.role === 'admin';
       container.innerHTML = imageMarkers.map(m => `
-        <div class="marker" style="left: ${m.x_percent}%; top: ${m.y_percent}%;" onclick="event.stopPropagation(); deleteMarker('${m.id}')" title="Cliquez pour supprimer">${m.number}</div>
+        <div class="marker" style="left: ${m.x_percent}%; top: ${m.y_percent}%;${isAdmin ? '' : ' cursor: default;'}" ${isAdmin ? `onclick="event.stopPropagation(); deleteMarker('${m.id}')" title="Cliquez pour supprimer"` : ''}>${m.number}</div>
       `).join('');
     }
 
     async function deleteMarker(markerId) {
+      if (currentUser?.role !== 'admin') return;
       if (!confirm('Supprimer ce marqueur ?')) return;
       try {
         await db.from('markers').delete().eq('id', markerId);
@@ -7949,7 +7959,9 @@ Voulez-vous continuer ?
       // Quest status button (only for quests)
       const questStatusContainer = document.getElementById('detail-quest-status');
       if (isQuest) {
-        questStatusContainer.innerHTML = `
+        questStatusContainer.innerHTML = currentUser.role !== 'admin' ? `
+          <span class="quest-status-badge ${note.is_completed ? 'completed' : 'in-progress'}">${note.is_completed ? '✓ Terminée' : '⏳ En cours'}</span>
+        ` : `
           <button class="quest-toggle-btn ${note.is_completed ? 'completed' : 'in-progress'}"
                   onclick="toggleQuestCompletion('${note.id}')">
             ${note.is_completed ? '✓ Terminée' : '⏳ En cours'}
@@ -8087,6 +8099,7 @@ Voulez-vous continuer ?
     }
 
     async function toggleQuestCompletion(noteId) {
+      if (currentUser?.role !== 'admin') return;
       const note = notes.find(n => n.id === noteId);
       if (!note) return;
 
@@ -8283,9 +8296,6 @@ Voulez-vous continuer ?
             return;
           }
 
-          // Stocker l'ancien titre pour mise à jour des wiki-links
-          const oldTitle = note ? note.title : null;
-
           // Update
           const { error } = await db.from('notes')
             .update({ title, content, category_id: categoryId, updated_at: new Date().toISOString() })
@@ -8293,10 +8303,7 @@ Voulez-vous continuer ?
           if (error) throw error;
           savedNoteId = currentNoteId;
 
-          // Si le titre a changé, mettre à jour les wiki-links dans les autres notes
-          if (oldTitle && oldTitle !== title) {
-            await updateWikiLinksAfterRename(oldTitle, title);
-          }
+          // Si le titre a changé, la base met à jour les mentions dans toutes les notes
 
           showToast('Note modifiée', 'success');
         } else {
@@ -8333,43 +8340,6 @@ Voulez-vous continuer ?
         showToast('Erreur lors de l\'enregistrement', 'error');
       }
       hideLoading();
-    }
-
-    async function updateWikiLinksAfterRename(oldTitle, newTitle) {
-      try {
-        // Chercher toutes les notes qui contiennent @[Ancien Titre]
-        const oldWikiLink = `@[${oldTitle}]`;
-        const newWikiLink = `@[${newTitle}]`;
-
-        // Récupérer les notes contenant l'ancien wiki-link
-        const { data: notesToUpdate } = await db.from('notes')
-          .select('id, content')
-          .like('content', `%${oldWikiLink}%`);
-
-        if (!notesToUpdate || notesToUpdate.length === 0) {
-          return; // Aucune note à mettre à jour
-        }
-
-        // Mettre à jour chaque note
-        let updatedCount = 0;
-        for (const note of notesToUpdate) {
-          const updatedContent = note.content.split(oldWikiLink).join(newWikiLink);
-
-          const { error } = await db.from('notes')
-            .update({ content: updatedContent, updated_at: new Date().toISOString() })
-            .eq('id', note.id);
-
-          if (!error) updatedCount++;
-        }
-
-        if (updatedCount > 0) {
-          console.log(`Wiki-links mis à jour dans ${updatedCount} note(s)`);
-          showToast(`${updatedCount} wiki-link(s) mis à jour`, 'success');
-        }
-      } catch (err) {
-        console.error('Erreur mise à jour wiki-links:', err);
-        // Ne pas bloquer si la mise à jour échoue
-      }
     }
 
     function deleteCurrentNote() {
