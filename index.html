@@ -1050,7 +1050,7 @@
     }
     .svgmap-wrapper:active { cursor: grabbing; }
     .svgmap-content {
-      display: inline-block;
+      display: block;
       background: #1a1a2e;
       box-shadow: 0 4px 20px rgba(0,0,0,0.5);
     }
@@ -1119,6 +1119,33 @@
       transform-origin: 50% 100%;
     }
     .marker-label.crowded { visibility: hidden; }
+    .marker-focus {
+      position: absolute;
+      box-sizing: border-box;
+      border: 3px solid var(--accent-gold-light);
+      border-radius: 50%;
+      box-shadow: 0 0 0 3px rgba(10, 10, 12, 0.7), 0 0 18px var(--accent-gold);
+      transform: translate(-50%, -50%) scale(var(--label-scale, 1));
+      pointer-events: none;
+      z-index: 99;
+      animation: marker-focus-blink 0.7s ease-in-out 4;
+    }
+    .marker-focus span {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 9px;
+      border: 1px solid var(--accent-gold);
+      border-radius: 4px;
+      background: rgba(26, 26, 30, 0.95);
+      color: var(--accent-gold);
+      font-size: 1rem;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .marker-focus span:empty, .labels-on .marker-focus span { display: none; }
+    @keyframes marker-focus-blink { 50% { opacity: 0.25; } }
     .marker-label::after {
       content: '';
       position: absolute;
@@ -2621,7 +2648,7 @@
         <div class="svgmap-empty-icon">🗺️</div>
         <p>Aucune carte importée</p>
         <p style="font-size: 0.9rem; color: var(--text-muted);">Importez un fichier SVG créé avec Inkscape</p>
-        <button class="btn btn-primary" onclick="document.getElementById('svg-upload-input').click()" style="margin-top: 1rem;">📤 Importer une carte</button>
+        <button class="btn btn-primary" id="btn-import-first-map" onclick="document.getElementById('svg-upload-input').click()" style="margin-top: 1rem; display: none;">📤 Importer une carte</button>
       </div>
       <div class="svgmap-zoom-controls">
         <button class="btn btn-icon" onclick="svgMapZoomIn()">➕</button>
@@ -8760,7 +8787,8 @@ Voulez-vous continuer ?
             <div class="link-item">
               <span>📍 Marqueur ${marker.number}</span>
               ${canRemoveMarker ? `<span class="link-remove" onclick="dissociateMarker()">✕</span>` : ''}
-            </div>`;
+            </div>
+            <button class="btn btn-sm" style="width: 100%; margin-top: 0.5rem;" onclick="showNoteOnMap(${marker.number})">🗺️ Voir sur la carte</button>`;
           return;
         }
       }
@@ -9595,6 +9623,52 @@ Voulez-vous continuer ?
     let activeLevels = new Set();
     let popupNoteId = null;
 
+    let pendingMapMarker = null; // marqueur à montrer dès que la carte est affichée
+    let focusedMarker = null;
+
+    function showNoteOnMap(number) {
+      pendingMapMarker = number;
+      navigateTo('svgmap');
+    }
+
+    function clearMapFocus() {
+      focusedMarker = null;
+      document.querySelectorAll('#svgmap-content .marker-focus').forEach(el => el.remove());
+    }
+
+    // Centre la carte sur un marqueur et l'entoure
+    function focusMapMarker(number) {
+      clearMapFocus();
+      const content = document.getElementById('svgmap-content');
+      const svg = content.querySelector('svg');
+      const markerEl = svg && [...svg.querySelectorAll('[id^="marqueur_"]')].find(el => parseInt(el.id.slice(9)) === number);
+      const rect = markerEl?.getBoundingClientRect();
+      if (!rect?.width) {
+        showToast(`Le marqueur ${number} n'est pas sur la carte actuelle`, 'error');
+        return;
+      }
+      const svgRect = svg.getBoundingClientRect();
+      const x = (rect.left + rect.width / 2 - svgRect.left) / svgRect.width;
+      const y = (rect.top + rect.height / 2 - svgRect.top) / svgRect.height;
+      const markerSize = Math.max(rect.width, rect.height) / svgMapZoom;
+
+      svgMapZoom = Math.min(10, svgMapZoom * 3);
+      svgMapPanX = (0.5 - x) * content.offsetWidth * svgMapZoom;
+      svgMapPanY = (0.5 - y) * content.offsetHeight * svgMapZoom;
+      focusedMarker = number;
+
+      const ring = document.createElement('div');
+      ring.className = 'marker-focus';
+      ring.style.left = x * 100 + '%';
+      ring.style.top = y * 100 + '%';
+      ring.style.width = ring.style.height = Math.max(48, markerSize * svgMapZoom * 1.8) + 'px';
+      const title = document.createElement('span');
+      title.textContent = notes.find(n => n.marker_id === number)?.title || '';
+      ring.appendChild(title);
+      content.appendChild(ring);
+      updateSvgMapTransform();
+    }
+
     async function loadSvgMap() {
       try {
         // Afficher l'écran de chargement
@@ -9625,6 +9699,9 @@ Voulez-vous continuer ?
           document.getElementById('svgmap-wrapper').style.display = 'none';
           document.getElementById('svgmap-empty').style.display = 'block';
           document.getElementById('level-buttons').innerHTML = '';
+          document.getElementById('btn-import-first-map').style.display = currentUser.role === 'admin' ? '' : 'none';
+          if (pendingMapMarker !== null) showToast('Aucune carte du monde importée', 'info');
+          pendingMapMarker = null;
         }
 
         // Appliquer les permissions sur l'import SVG (admin seulement) après chargement
@@ -9645,11 +9722,20 @@ Voulez-vous continuer ?
         if (!response.ok) {
           throw new Error(`Fetch échoué (${response.status}): ${svgUrl}`);
         }
-        const svgText = await response.text();
+        renderSvgMap(await response.text());
+      } catch (err) {
+        pendingMapMarker = null;
+        console.error('Error displaying SVG:', err);
+        showToast('Chargement SVG: ' + (err.message || err), 'error');
+      }
+    }
 
+    function renderSvgMap(svgText) {
+      try {
         if (!svgText.includes('<svg')) {
           throw new Error('Le fichier ne contient pas de SVG valide');
         }
+        clearMapFocus();
 
         const container = document.getElementById('svgmap-content');
         container.innerHTML = svgText;
@@ -9704,7 +9790,8 @@ Voulez-vous continuer ?
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
               svgMapResetZoom();
-              console.log('After resetZoom - wrapper style:', document.getElementById('svgmap-wrapper').style.cssText);
+              if (pendingMapMarker !== null) focusMapMarker(pendingMapMarker);
+              pendingMapMarker = null;
             });
           });
 
@@ -9805,8 +9892,7 @@ Voulez-vous continuer ?
       // Récupérer tous les marqueurs du SVG
       const svg = document.querySelector('#svgmap-content svg');
       if (!svg) {
-        console.log('syncSvgMarkers: pas de SVG trouvé');
-        return;
+        throw new Error('carte non affichée');
       }
 
       const svgMarkerElements = svg.querySelectorAll('[id^="marqueur_"]');
@@ -9846,73 +9932,45 @@ Voulez-vous continuer ?
       const svgNumbers = Array.from(svgMarkerData.keys());
       console.log('Numéros de marqueurs dans le SVG:', svgNumbers);
 
-      if (svgNumbers.length === 0) {
-        showToast('Aucun marqueur trouvé dans le SVG', 'info');
-        return;
+      if (svgNumbers.length === 0) return true;
+
+      // Seulement les marqueurs de la carte du monde : ceux des cartes de jeu ont un image_id
+      const { data: existingMarkers, error: fetchError } = await db.from('markers').select('*').is('image_id', null);
+      const { data: linkedNotes, error: notesError } = await db.from('notes').select('marker_id').not('marker_id', 'is', null);
+      if (fetchError || notesError) throw fetchError || notesError;
+      const existingNumbers = new Set(existingMarkers.map(m => m.number));
+      const linkedNumbers = new Set(linkedNotes.map(n => n.marker_id));
+
+      // Ajouter les nouveaux
+      const newMarkers = svgNumbers.filter(n => !existingNumbers.has(n)).map(number => ({ number, ...svgMarkerData.get(number) }));
+      if (newMarkers.length > 0) {
+        const { error } = await db.from('markers').insert(newMarkers);
+        if (error) throw error;
       }
 
-      // Récupérer les marqueurs existants en base
-      const { data: existingMarkers, error: fetchError } = await db.from('markers').select('*');
-      if (fetchError) {
-        console.error('Erreur fetch marqueurs:', fetchError);
-        showToast('Erreur: ' + fetchError.message, 'error');
-        return;
-      }
-
-      console.log('Marqueurs existants en base:', existingMarkers);
-      const existingNumbers = new Set((existingMarkers || []).map(m => m.number));
-
-      // Supprimer les anciens marqueurs qui ne sont plus dans le SVG (sauf ceux liés à des notes)
-      const { data: notesWithMarkers } = await db.from('notes').select('marker_id').not('marker_id', 'is', null);
-      const markerNumbersWithNotes = new Set((notesWithMarkers || []).map(n => n.marker_id));
-
-      const markersToDelete = (existingMarkers || [])
-        .filter(m => !svgMarkerData.has(m.number) && !markerNumbersWithNotes.has(m.number));
-
-      if (markersToDelete.length > 0) {
-        await db.from('markers').delete().in('id', markersToDelete.map(m => m.id));
-        console.log('Marqueurs supprimés:', markersToDelete.map(m => m.number));
-      }
-
-      // Créer les nouveaux marqueurs (ceux dans le SVG mais pas en base)
-      const newMarkerNumbers = svgNumbers.filter(n => !existingNumbers.has(n));
-
-      if (newMarkerNumbers.length > 0) {
-        const newMarkers = newMarkerNumbers.map(num => {
-          const pos = svgMarkerData.get(num) || { x_percent: 50, y_percent: 50 };
-          return {
-            number: num,
-            x_percent: pos.x_percent,
-            y_percent: pos.y_percent
-          };
-        });
-
-        const { error: insertError } = await db.from('markers').insert(newMarkers);
-        if (insertError) {
-          console.error('Erreur création marqueurs:', insertError);
-          showToast('Erreur création marqueurs: ' + insertError.message, 'error');
-        } else {
-          console.log('Nouveaux marqueurs créés:', newMarkerNumbers);
-        }
-      }
-
-      // Mettre à jour les positions des marqueurs existants
-      for (const marker of (existingMarkers || [])) {
+      // Mettre à jour les positions
+      for (const marker of existingMarkers) {
         const pos = svgMarkerData.get(marker.number);
-        if (pos) {
-          await db.from('markers').update({
-            x_percent: pos.x_percent,
-            y_percent: pos.y_percent
-          }).eq('id', marker.id);
-        }
+        if (!pos) continue;
+        const { error } = await db.from('markers').update(pos).eq('id', marker.id);
+        if (error) throw error;
       }
 
-      // Recharger la liste des marqueurs
+      // Retirer ceux qui ne sont plus sur la carte, sauf s'ils sont liés à une note
+      const obsolete = existingMarkers.filter(m => !svgMarkerData.has(m.number) && !linkedNumbers.has(m.number));
+      if (obsolete.length > 0) {
+        const { error } = await db.from('markers').delete().in('id', obsolete.map(m => m.id));
+        if (error) throw error;
+      }
+
       const { data: updatedMarkers } = await db.from('markers').select('*');
       markers = updatedMarkers || [];
-      console.log('Marqueurs après sync:', markers);
 
-      showToast(`${svgNumbers.length} marqueur(s) synchronisé(s)`, 'success');
+      const missing = existingMarkers.filter(m => !svgMarkerData.has(m.number) && linkedNumbers.has(m.number)).map(m => m.number).sort((a, b) => a - b);
+      if (missing.length > 0) {
+        alert(`Carte importée, mais ${missing.length > 1 ? 'ces marqueurs liés à une note ne sont' : "ce marqueur lié à une note n'est"} plus sur la carte : ${missing.join(', ')}.\n\nVérifiez leur nom dans Inkscape, ou associez ces notes à un autre marqueur.`);
+      }
+      return true;
     }
 
     async function showMarkerPopup(markerNumber, event) {
@@ -9967,6 +10025,7 @@ Voulez-vous continuer ?
       labelsVisible = !labelsVisible;
       const btn = document.getElementById('btn-show-labels');
       btn.classList.toggle('active', labelsVisible);
+      document.getElementById('svgmap-content').classList.toggle('labels-on', labelsVisible);
 
       if (labelsVisible) {
         showAllMarkerLabels();
@@ -10012,7 +10071,7 @@ Voulez-vous continuer ?
       const placed = [];
       [...content.querySelectorAll('.marker-label')]
         .map(el => ({ el, w: el.offsetWidth, h: el.offsetHeight }))
-        .sort((a, b) => a.el.dataset.level - b.el.dataset.level || a.el.dataset.number - b.el.dataset.number)
+        .sort((a, b) => (b.el.dataset.number == focusedMarker) - (a.el.dataset.number == focusedMarker) || a.el.dataset.level - b.el.dataset.level || a.el.dataset.number - b.el.dataset.number)
         .forEach(({ el, w, h }) => {
           const x = parseFloat(el.style.left) / 100 * width - w / 2;
           const y = parseFloat(el.style.top) / 100 * height - h - 8;
@@ -10055,78 +10114,66 @@ Voulez-vous continuer ?
       }
     }
 
+    // Remplace la carte du monde. L'ancienne reste en place tant que la nouvelle n'est pas entièrement envoyée.
     async function uploadSvgMap(event) {
       const file = event.target.files[0];
-      if (!file) return;
+      event.target.value = '';
+      if (!file || currentUser.role !== 'admin') return;
 
-      if (!file.name.endsWith('.svg')) {
+      if (!file.name.toLowerCase().endsWith('.svg')) {
         showToast('Veuillez sélectionner un fichier SVG', 'error');
         return;
       }
 
       showLoading();
       try {
-        // Lire et nettoyer le SVG
-        const svgText = await file.text();
-        const parser = new DOMParser();
-        const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
+        // 1. Vérifier le fichier avant de toucher à quoi que ce soit
+        const svgDoc = new DOMParser().parseFromString(await file.text(), 'image/svg+xml');
+        if (svgDoc.querySelector('parsererror') || svgDoc.documentElement.localName !== 'svg') {
+          showToast('Fichier SVG illisible : la carte actuelle est conservée', 'error');
+          return;
+        }
+        svgDoc.getElementById('Travail')?.remove(); // calque de travail, jamais publié
+        if (!svgDoc.querySelector('[id^="marqueur_"]') &&
+            !confirm('Ce fichier ne contient aucun marqueur (marqueur_1, marqueur_2…).\n\nRemplacer quand même la carte actuelle ?')) return;
+        const cleanedSvg = new XMLSerializer().serializeToString(svgDoc);
 
-        // Supprimer le calque "Travail" et tout son contenu
-        const travailLayer = svgDoc.getElementById('Travail');
-        if (travailLayer) {
-          travailLayer.remove();
-          console.log('Calque "Travail" supprimé');
+        // 2. Remplacer le fichier en une seule opération (upsert) : en cas d'échec, l'ancien n'est pas touché
+        const fileName = 'world-map.svg';
+        const { error: uploadError } = await db.storage.from('maps')
+          .upload(fileName, new Blob([cleanedSvg], { type: 'image/svg+xml' }), { contentType: 'image/svg+xml', upsert: true });
+        if (uploadError) {
+          console.error('Envoi de la carte:', uploadError);
+          showToast(`Envoi impossible, la carte actuelle est conservée (${uploadError.message})`, 'error');
+          return;
         }
 
-        // Recréer le SVG nettoyé
-        const serializer = new XMLSerializer();
-        const cleanedSvg = serializer.serializeToString(svgDoc);
-        const cleanedBlob = new Blob([cleanedSvg], { type: 'image/svg+xml' });
-
-        // Nom fixe pour écraser l'ancienne version
-        const fileName = 'world-map.svg';
-
-        // Supprimer l'ancien fichier s'il existe
-        await db.storage.from('maps').remove([fileName]);
-
-        // Upload vers Supabase Storage (bucket maps)
-        const { data: uploadData, error: uploadError } = await db.storage
-          .from('maps')
-          .upload(fileName, cleanedBlob, { contentType: 'image/svg+xml' });
-
-        if (uploadError) throw uploadError;
-
-        const { data: { publicUrl } } = db.storage.from('maps').getPublicUrl(fileName);
-
-        // Supprimer toutes les anciennes cartes SVG
-        await db.from('svg_maps').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-
-        // Créer l'entrée en base
-        const { data: mapData, error: mapError } = await db.from('svg_maps').insert({
+        // 3. Mettre à jour la ligne existante : sa date force les autres appareils à recharger le fichier
+        const fields = {
           name: file.name,
-          svg_path: publicUrl,
-          is_active: true
-        }).select().single();
+          svg_path: db.storage.from('maps').getPublicUrl(fileName).data.publicUrl,
+          is_active: true,
+          updated_at: new Date().toISOString()
+        };
+        const { data: active, error: readError } = await db.from('svg_maps').select('id').eq('is_active', true).limit(1);
+        if (readError) throw readError;
+        const { data: saved, error: mapError } = active.length > 0
+          ? await db.from('svg_maps').update(fields).eq('id', active[0].id).select()
+          : await db.from('svg_maps').insert(fields).select();
+        if (mapError) throw mapError;
+        currentSvgMap = saved[0];
 
-        if (mapError) throw new Error('Base de données: ' + mapError.message);
-
-        currentSvgMap = mapData;
-        await displaySvgMap(publicUrl);
-
-        // Synchroniser les marqueurs du SVG avec la base de données
-        await syncSvgMarkers();
-
-        showToast('Carte importée avec succès', 'success');
+        // 4. Afficher et synchroniser les marqueurs
+        renderSvgMap(cleanedSvg);
+        if (await syncSvgMarkers()) showToast('Carte importée avec succès', 'success');
       } catch (err) {
         console.error('Error uploading SVG:', err);
-        showToast('Erreur: ' + (err.message || err), 'error');
+        showToast('Import incomplet, recommencez : ' + (err.message || err), 'error');
+      } finally {
+        hideLoading();
       }
-
-      event.target.value = '';
-      hideLoading();
     }
 
-    // Pan/Zoom pour la carte SVG
     function setupSvgMapEvents() {
       if (svgMapEventsReady) return; // une seule fois, sinon le zoom s'accélère à chaque visite
       svgMapEventsReady = true;
@@ -10140,6 +10187,7 @@ Voulez-vous continuer ?
       container.addEventListener('click', (e) => {
         if (!e.target.closest('.marker-popup') && !e.target.closest('[id^="marqueur_"]')) {
           closeMarkerPopup();
+          if (!svgMapDragged && !e.target.closest('.svgmap-zoom-controls')) clearMapFocus();
         }
       });
 
