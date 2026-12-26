@@ -2615,11 +2615,12 @@
       <form id="login-form" onsubmit="handleLogin(event)">
         <div class="form-group">
           <label for="login-username">Identifiant</label>
-          <input type="text" id="login-username" placeholder="Votre identifiant" required>
+          <input type="text" id="login-username" placeholder="Votre identifiant" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
         </div>
         <div class="form-group">
           <label for="login-password">Mot de passe</label>
-          <input type="password" id="login-password" placeholder="Votre mot de passe" required>
+          <input type="password" id="login-password" placeholder="Votre mot de passe" autocomplete="current-password" required>
+          <p id="login-network-error" role="alert" style="display: none; margin-top: 1rem; font-size: 0.95rem; line-height: 1.4;"></p>
         </div>
         <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">Connexion</button>
       </form>
@@ -4682,7 +4683,23 @@
       if (!username || !password) { showToast('Veuillez remplir tous les champs', 'error'); return; }
       showLoading();
       try {
-        const { error } = await db.auth.signInWithPassword({ email: technicalEmail(username), password });
+        const networkError = document.getElementById('login-network-error');
+        networkError.style.display = 'none';
+        const signIn = () => db.auth.signInWithPassword({ email: technicalEmail(username), password });
+        let { error } = await signIn();
+        if (error && !error.status) { // aucune réponse du serveur : un second essai suffit parfois
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          ({ error } = await signIn());
+        }
+        if (error && !error.status) {
+          console.error('Serveur injoignable:', error);
+          networkError.textContent = 'Le serveur ne répond pas : votre mot de passe n\'est pas en cause. ' +
+            'Essayez avec une autre connexion (Wi-Fi ou 4G/5G), puis en désactivant VPN, bloqueur de publicité ' +
+            'et, sur iPhone, le Relais privé iCloud. Détail : ' + error.message;
+          networkError.style.display = 'block';
+          hideLoading();
+          return;
+        }
         if (error) {
           console.error('Erreur de connexion:', error);
           const wrong = error.code === 'invalid_credentials' || error.status === 400;
