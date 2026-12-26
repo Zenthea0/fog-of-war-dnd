@@ -4224,18 +4224,16 @@
 
     // ========== MONTRER UN ENDROIT SUR UNE CARTE ==========
     // Un appui long envoie un repère passager aux autres écrans. Rien n'est enregistré en base.
-    // Désactivé : on n'envoie rien et on ne voit rien.
+    // Le bouton « Pointer » sert seulement à montrer : on voit toujours ce que montrent les autres.
     const PING_DURATION = 8000;
     const PING_COLORS = ['#4fc3f7', '#ff8a65', '#81c784', '#ce93d8', '#f06292', '#4db6ac', '#a1b4ff', '#d4e157'];
-    let pointingOn = localStorage.getItem('fow_pointing') !== 'off'; // cartes des joueurs et carte du monde
-    let gmPointing = false; // cartes du MJ : toujours désactivé au départ, car le pinceau est alors en pause
+    let pointingOn = false; // désactivé à chaque ouverture de l'app, pour tous
     let pointingChannel = null;
     let pointingReady = false;
     const pings = new Map(); // identifiant de la personne -> { map, x, y, name, color, timer }
     const pingColors = new Map();
 
     const onGMMaps = () => currentPage === 'maps' && currentUser?.role === 'mj';
-    const isPointing = () => onGMMaps() ? gmPointing : pointingOn;
 
     // Carte affichée : son identifiant et de quoi la déplacer. null s'il n'y en a pas
     function currentSurface() {
@@ -4254,27 +4252,20 @@
     }
 
     function togglePointing() {
-      if (onGMMaps()) {
-        gmPointing = !gmPointing;
-        isDrawing = false;
-      } else {
-        pointingOn = !pointingOn;
-        localStorage.setItem('fow_pointing', pointingOn ? 'on' : 'off');
-      }
-      if (!isPointing()) [...pings.keys()].forEach(removePing);
+      pointingOn = !pointingOn;
+      isDrawing = false;
       updatePointingButtons();
-      showToast(isPointing()
+      showToast(pointingOn
         ? 'Pointage activé : appui long sur la carte pour montrer un endroit' + (onGMMaps() ? '. Le pinceau est en pause' : '')
-        : 'Pointage désactivé : rien n\'est envoyé ni affiché', 'info');
+        : 'Pointage désactivé', 'info');
     }
 
     function updatePointingButtons() {
       document.querySelectorAll('.btn-pointing').forEach(btn => {
-        const on = btn.closest('#app') ? gmPointing : pointingOn;
-        btn.classList.toggle('active', on);
-        btn.setAttribute('aria-pressed', on);
+        btn.classList.toggle('active', pointingOn);
+        btn.setAttribute('aria-pressed', pointingOn);
       });
-      document.getElementById('canvas-container').classList.toggle('pointing', gmPointing);
+      document.getElementById('canvas-container').classList.toggle('pointing', pointingOn);
     }
 
     function startPointing() {
@@ -4295,7 +4286,7 @@
       container.addEventListener('pointerdown', event => {
         cancel();
         fired = false;
-        if (!event.isPrimary || event.button !== 0 || !isPointing() || event.target.closest('button, .zoom-controls, .svgmap-zoom-controls, .marker-popup')) return;
+        if (!event.isPrimary || event.button !== 0 || !pointingOn || event.target.closest('button, .zoom-controls, .svgmap-zoom-controls, .marker-popup')) return;
         startX = event.clientX;
         startY = event.clientY;
         timer = setTimeout(() => { timer = null; fired = true; sendPing(startX, startY); }, 500);
@@ -4313,7 +4304,7 @@
         event.preventDefault();
       }, true);
       container.addEventListener('contextmenu', event => {
-        if (isPointing() && lastPointerType !== 'mouse') event.preventDefault();
+        if (pointingOn && lastPointerType !== 'mouse') event.preventDefault();
       });
     }
 
@@ -4342,7 +4333,7 @@
     }
 
     function receivePing(ping) {
-      if (!isPointing() || !['maps', 'svgmap'].includes(currentPage)) return;
+      if (!['maps', 'svgmap'].includes(currentPage)) return;
       if (typeof ping?.id !== 'string' || typeof ping.map !== 'string' || ![ping.x, ping.y].every(v => v >= 0 && v <= 1)) return;
       showPing({ ...ping, name: String(ping.name || '?').slice(0, 30) });
     }
@@ -4366,7 +4357,7 @@
       document.querySelectorAll('.ping, .ping-arrow').forEach(el => el.remove());
       const notices = document.getElementById('ping-notices');
       notices.replaceChildren();
-      if (pings.size === 0 || !isPointing()) return;
+      if (pings.size === 0) return;
       const surface = currentSurface();
 
       pings.forEach(ping => {
@@ -4435,13 +4426,20 @@
       showPing(ping); // laisser le temps de le voir
     }
 
+    // Le brouillard peint mais pas encore publié disparaît quand on ouvre une autre carte
+    function hasUnpublishedFog() {
+      if (!currentImage || !fogData) return false;
+      const saved = currentImage.fog_data ? atob(currentImage.fog_data) : '';
+      return fogData.some((value, i) => value !== (saved ? saved.charCodeAt(i) : 0));
+    }
+
     async function openPing(ping) {
       showPing(ping); // le temps de chargement ne compte pas
       if (ping.map === 'world') {
         navigateTo('svgmap');
       } else if (currentUser.role === 'mj') {
-        gmPointing = true; // sinon le repère resterait invisible
-        updatePointingButtons();
+        if (ping.map !== selectedImageId && hasUnpublishedFog() &&
+            !confirm('Changer de carte ? Le brouillard modifié sur « ' + currentImage.name + ' » n\'est pas publié et sera perdu.')) return;
         if (currentPage !== 'maps') { navigateTo('maps'); await loadGMData(); }
         selectImage(ping.map);
       } else if (currentPage === 'maps') {
@@ -8617,7 +8615,7 @@ Voulez-vous continuer ?
     }
 
     function handleDrawStart(e) {
-      if (isPanning || !fogData || gmPointing) return; // en pointage, le pinceau est en pause
+      if (isPanning || !fogData || pointingOn) return; // en pointage, le pinceau est en pause
       isDrawing = true;
       const pos = getCanvasPosition(e);
       draw(pos.x, pos.y);
